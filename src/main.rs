@@ -18,6 +18,8 @@ use serenity::model::prelude::interaction::application_command::ApplicationComma
 use serenity::prelude::*;
 use tokio::sync::RwLock;
 
+use crate::commands::CommandResponse;
+
 pub type Commands = HashMap<&'static str, Box<dyn CommandInfo>>;
 
 struct Handler {
@@ -52,12 +54,12 @@ impl EventHandler for Handler {
             tokio::spawn(async move {
                 let commands = commands.read().await;
 
-                async fn get_response(
-                    commands: &Commands,
-                    interaction: &ApplicationCommandInteraction,
-                ) -> String {
+                async fn get_response<'a>(
+                    commands: &'a Commands,
+                    interaction: &'a ApplicationCommandInteraction,
+                ) -> CommandResponse<'a> {
                     let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
-                        return "not implemented :(".to_string();
+                        return CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string())));
                     };
                     command_info
                         .run(create_command_options(&interaction.data.options))
@@ -66,13 +68,14 @@ impl EventHandler for Handler {
 
                 let content = get_response(&commands, &interaction).await;
 
-                drop(commands);
-
                 if let Err(why) = interaction
-                    .create_interaction_response(&ctx.http, |response| {
-                        response
+                    .create_interaction_response(&ctx.http, |response| match content {
+                        CommandResponse::Defer => {
+                            response.kind(InteractionResponseType::DeferredChannelMessageWithSource)
+                        }
+                        CommandResponse::Message(builder) => response
                             .kind(InteractionResponseType::ChannelMessageWithSource)
-                            .interaction_response_data(|message| message.content(content))
+                            .interaction_response_data(builder),
                     })
                     .await
                 {

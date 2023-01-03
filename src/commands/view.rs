@@ -7,7 +7,7 @@ use serenity::builder::CreateApplicationCommand;
 use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
 
-use super::CommandInfo;
+use super::{CommandInfo, CommandResponse};
 
 const NAME: &str = "view";
 
@@ -35,18 +35,26 @@ impl CommandInfo for ViewCommand {
             })
     }
 
-    async fn run(&self, options: CommandOptions<'_>) -> String {
+    async fn run(&self, options: CommandOptions<'_>) -> CommandResponse {
         let Some(address) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str())) else {
-            return INVALID_REQUEST.to_string();
+            return CommandResponse::Message(Box::new(|message| {
+                    message.content(INVALID_REQUEST.to_string())
+                }))
         };
         let (address, port) = split_address(address);
         let ping = ping_or_timeout((address, port), Duration::from_secs(2)).await;
         match ping {
             Ok(ping) => {
                 println!("{:?} {:?}", ping.0, ping.1);
-                format!("{:?}", ping.1)
+                CommandResponse::Message(Box::new(move |message| {
+                    message.content(format!("{:?}", ping.1))
+                }))
             }
-            Err(_) => "are you sure the server is online? failed to fetch details.".to_string(),
+            Err(_) => CommandResponse::Message(Box::new(|message| {
+                message.content(
+                    "are you sure the server is online? failed to fetch details.".to_string(),
+                )
+            })),
         }
     }
 }

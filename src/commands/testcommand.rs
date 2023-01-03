@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use craftserver::CommandOptions;
 use serenity::builder::CreateApplicationCommand;
 
-use super::CommandInfo;
+use super::{CommandInfo, CommandResponse};
 
 const NAME: &str = "testcommand";
 
@@ -21,7 +21,9 @@ impl CommandInfo for TestcommandCommand {
         command.name(NAME).description("A ping command")
     }
 
-    async fn run(&self, _options: CommandOptions<'_>) -> String {
-        "Hey, I'm alive!".to_string()
+    async fn run(&self, _options: CommandOptions<'_>) -> CommandResponse {
+        CommandResponse::Message(Box::new(|message| {
+            message.content("Hey, I'm alive!".to_string())
+        }))
     }
 }

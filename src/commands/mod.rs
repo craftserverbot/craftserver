@@ -1,9 +1,21 @@
 use async_trait::async_trait;
 use craftserver::CommandOptions;
-use serenity::builder::CreateApplicationCommand;
+use serenity::builder::{CreateApplicationCommand, CreateInteractionResponseData};
 
 pub mod testcommand;
 pub mod view;
+
+pub enum CommandResponse<'a> {
+    Defer,
+    Message(
+        Box<
+            dyn Send
+                + for<'b> FnOnce(
+                    &'b mut CreateInteractionResponseData<'a>,
+                ) -> &'b mut CreateInteractionResponseData<'a>,
+        >,
+    ),
+}
 
 #[async_trait]
 pub trait CommandInfo: Sync + Send {
@@ -12,5 +24,5 @@ pub trait CommandInfo: Sync + Send {
         &self,
         command: &'a mut CreateApplicationCommand,
     ) -> &'a mut CreateApplicationCommand;
-    async fn run(&self, options: CommandOptions<'_>) -> String;
+    async fn run(&self, options: CommandOptions<'_>) -> CommandResponse;
 }
