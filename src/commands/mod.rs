@@ -24,5 +24,5 @@ pub trait CommandInfo: Sync + Send {
         &self,
         command: &'a mut CreateApplicationCommand,
     ) -> &'a mut CreateApplicationCommand;
-    async fn run(&self, options: CommandOptions<'_>) -> CommandResponse;
+    async fn run<'a>(&self, options: CommandOptions<'a>) -> CommandResponse<'a>;
 }

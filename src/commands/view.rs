@@ -1,11 +1,13 @@
+use std::borrow::Cow;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, INVALID_REQUEST};
 use minecraft_slp::ping_or_timeout;
-use serenity::builder::CreateApplicationCommand;
 use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
+use serenity::utils::Color;
+use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
 
 use super::{CommandInfo, CommandResponse};
 
@@ -35,19 +37,60 @@ impl CommandInfo for ViewCommand {
             })
     }
 
-    async fn run(&self, options: CommandOptions<'_>) -> CommandResponse {
-        let Some(address) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str())) else {
+    async fn run<'a>(&self, options: CommandOptions<'a>) -> CommandResponse<'a> {
+        let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
             return CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
                 }))
         };
-        let (address, port) = split_address(address);
+
+        let (address, port) = match split_address(&address_string) {
+            Some(value) => value,
+            None => (address_string.clone(), 25565),
+        };
+
         let ping = ping_or_timeout((address, port), Duration::from_secs(2)).await;
         match ping {
             Ok(ping) => {
                 println!("{:?} {:?}", ping.0, ping.1);
-                CommandResponse::Message(Box::new(move |message| {
-                    message.content(format!("{:?}", ping.1))
+                CommandResponse::Message(Box::new(move |mut message| {
+                    let mut has_image = false;
+
+                    if let Some(image_url) = ping.0.favicon {
+                        if let Some(image) = decode_image(&image_url) {
+                            message = message.add_file(AttachmentType::Bytes {
+                                data: Cow::Owned(image),
+                                filename: "favicon.png".to_string(),
+                            });
+                            has_image = true;
+                        }
+                    }
+
+                    message.embed(|mut embed| {
+                        embed = embed
+                            .title(address_string)
+                            .footer(|footer| footer.text(format!("Ping: {}ms", ping.1.as_millis())))
+                            .color(Color::KERBAL)
+                            .field("Status", ":green_circle: Online", true);
+
+                        if let Some(players) = ping.0.players {
+                            embed = embed.field(
+                                "Players",
+                                format!("{}/{}", players.online, players.max),
+                                true,
+                            )
+                        }
+
+                        if has_image {
+                            embed = embed.thumbnail("attachment://favicon.png");
+                        }
+
+                        if let Some(version) = ping.0.version {
+                            embed = embed.field("Version", version.name, false);
+                        }
+
+                        embed
+                    })
                 }))
             }
             Err(_) => CommandResponse::Message(Box::new(|message| {
@@ -59,9 +102,16 @@ impl CommandInfo for ViewCommand {
     }
 }
 
-fn split_address(address: &str) -> (&str, u16) {
-    match address.split_once(':') {
-        Some((address, port)) => (address, port.parse().unwrap()), // FIXME
-        None => (address, 25565),
-    }
+fn split_address(full_address: &str) -> Option<(String, u16)> {
+    let mut address_parts = full_address.rsplit(':');
+    let port = address_parts.next()?.parse().ok()?;
+    let address = address_parts.rev().collect::<String>();
+    Some((address, port))
+}
+
+fn decode_image(image_url: &str) -> Option<Vec<u8>> {
+    const IMAGE_BASE: &str = "data:image/png;base64,";
+    let image_url = image_url.strip_prefix(IMAGE_BASE)?;
+    let image = base64::decode(image_url).ok()?;
+    Some(image)
 }

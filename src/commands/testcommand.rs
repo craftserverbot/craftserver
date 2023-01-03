@@ -21,7 +21,7 @@ impl CommandInfo for TestcommandCommand {
         command.name(NAME).description("A ping command")
     }
 
-    async fn run(&self, _options: CommandOptions<'_>) -> CommandResponse {
+    async fn run<'a>(&self, _options: CommandOptions<'a>) -> CommandResponse<'a> {
         CommandResponse::Message(Box::new(|message| {
             message.content("Hey, I'm alive!".to_string())
         }))
