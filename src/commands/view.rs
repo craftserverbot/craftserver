@@ -94,9 +94,8 @@ impl CommandInfo for ViewCommand {
                 }))
             }
             Err(_) => CommandResponse::Message(Box::new(|message| {
-                message.content(
-                    "are you sure the server is online? failed to fetch details.".to_string(),
-                )
+                const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
+                message.embed(|embed| embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Check if the server is online.\n2. Older versions of the game may be incompatible.\n3. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL))
             })),
         }
     }
