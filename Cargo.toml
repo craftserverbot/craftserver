@@ -9,7 +9,7 @@ edition = "2021"
 async-trait = "0.1.60"
 base64 = "0.20.0"
 dotenvy = "0.15.6"
-minecraft-slp = { git = "https://github.com/doinkythederp/minecraft-slp.git", version = "0.1.0" }
+minecraft-slp = { git = "https://github.com/doinkythederp/minecraft-slp.git", version = "0.2.0" }
 serenity = { version = "0.11.5", default-features = false, features = [
     "builder",
     "chrono",

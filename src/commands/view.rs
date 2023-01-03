@@ -1,9 +1,10 @@
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, INVALID_REQUEST};
-use minecraft_slp::ping_or_timeout;
+use minecraft_slp::{ping_or_timeout, PingError};
 use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
 use serenity::utils::Color;
@@ -49,6 +50,8 @@ impl CommandInfo for ViewCommand {
             None => (address_string.clone(), 25565),
         };
 
+        const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
+
         let ping = ping_or_timeout((address, port), Duration::from_secs(2)).await;
         match ping {
             Ok(ping) => {
@@ -89,13 +92,45 @@ impl CommandInfo for ViewCommand {
                             embed = embed.field("Version", version.name, false);
                         }
 
+                        if let Some(description) = ping.0.description {
+                            let text = match description.extra {
+                                Some(text) => text.to_markdown(),
+                                None => description.text,
+                            };
+                            let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
+                            embed = embed.description(text);
+                        }
+
                         embed
                     })
                 }))
             }
+            Err(PingError::Parse(err)) => CommandResponse::Message(Box::new(|message| {
+                message.embed(move |mut embed| {
+                    embed = embed
+                    .title(address_string)
+                    .color(Color::GOLD)
+                    .field("Status", ":green_circle: Online", false)
+                    .field(
+                        "Warning",
+                        "The server appears to be online, but is incompatible with CraftServer.",
+                        false,
+                    )
+                    .thumbnail(PACK_PNG_URL);
+
+                    if std::env::var("DEBUG").is_ok() {
+                        embed = embed.field(
+                            "Debug Details",
+                            format!("{err} (`{}`)", format!("{:?}", err).replace('`', "'")),
+                            false,
+                        );
+                    }
+
+                    embed
+                })
+            })),
             Err(_) => CommandResponse::Message(Box::new(|message| {
-                const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
-                message.embed(|embed| embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Check if the server is online.\n2. Older versions of the game may be incompatible.\n3. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL))
+                message.embed(move |embed| embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Check if the server is online.\n2. Older versions of the game may be incompatible.\n3. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL))
             })),
         }
     }
@@ -113,4 +148,44 @@ fn decode_image(image_url: &str) -> Option<Vec<u8>> {
     let image_url = image_url.strip_prefix(IMAGE_BASE)?;
     let image = base64::decode(image_url).ok()?;
     Some(image)
+}
+
+fn format_code_to_ansi(mut text: String) -> String {
+    let base_formats = [
+        ('0', "30"),
+        ('1', "34"),
+        ('2', "32"),
+        ('3', "36"),
+        ('4', "31"),
+        ('5', "35"),
+        ('6', "33"),
+        ('7', "37"),
+        ('8', "90"),
+        ('9', "94"),
+        ('a', "92"),
+        ('b', "96"),
+        ('c', "91"),
+        ('d', "95"),
+        ('e', "93"),
+        ('f', "97"),
+    ]
+    .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m")));
+
+    let persistant_formats = [('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")]
+        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m")));
+
+    let unused_formats = ['k'].map(|code| (code.to_string(), String::new()));
+
+    let formats = base_formats
+        .iter()
+        .chain(persistant_formats.iter())
+        .chain(unused_formats.iter());
+
+    for (code, ansi) in formats {
+        text = text.replace(code, ansi);
+    }
+
+    text = text.replace('`', "\u{200b}`");
+
+    text
 }

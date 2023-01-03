@@ -628,8 +628,8 @@ dependencies = [
 
 [[package]]
 name = "minecraft-slp"
-version = "0.1.0"
-source = "git+https://github.com/doinkythederp/minecraft-slp.git#2deb6672bf2f58b79966e908f52df0b79026823d"
+version = "0.2.0"
+source = "git+https://github.com/doinkythederp/minecraft-slp.git#b28a87e155aaab97e489904087cb74402bc153cd"
 dependencies = [
  "bytes",
  "futures",
