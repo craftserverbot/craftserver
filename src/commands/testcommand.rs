@@ -1,13 +1,15 @@
+use async_trait::async_trait;
+use craftserver::CommandOptions;
 use serenity::builder::CreateApplicationCommand;
-use serenity::model::prelude::interaction::application_command::CommandDataOption;
 
 use super::CommandInfo;
 
 const NAME: &str = "testcommand";
 
-pub struct Testcommand;
+pub struct TestcommandCommand;
 
-impl CommandInfo for Testcommand {
+#[async_trait]
+impl CommandInfo for TestcommandCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
@@ -19,7 +21,7 @@ impl CommandInfo for Testcommand {
         command.name(NAME).description("A ping command")
     }
 
-    fn run(&self, _options: &[CommandDataOption]) -> String {
+    async fn run(&self, _options: CommandOptions<'_>) -> String {
         "Hey, I'm alive!".to_string()
     }
 }

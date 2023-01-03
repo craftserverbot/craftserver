@@ -2,24 +2,31 @@ pub mod commands;
 
 use std::collections::HashMap;
 use std::env;
+use std::sync::Arc;
 
-use commands::testcommand::Testcommand;
+use commands::testcommand::TestcommandCommand;
+use commands::view::ViewCommand;
 use commands::CommandInfo;
+use craftserver::create_command_options;
 use serenity::async_trait;
 use serenity::builder::CreateApplicationCommands;
 use serenity::model::application::command::Command;
 use serenity::model::application::interaction::{Interaction, InteractionResponseType};
 use serenity::model::gateway::Ready;
 use serenity::model::id::GuildId;
+use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
 use serenity::prelude::*;
+use tokio::sync::RwLock;
+
+pub type Commands = HashMap<&'static str, Box<dyn CommandInfo>>;
 
 struct Handler {
-    pub command_info: HashMap<&'static str, Box<dyn CommandInfo>>,
+    pub commands: Arc<RwLock<Commands>>,
 }
 
 impl Handler {
     fn get_commands() -> Vec<Box<dyn CommandInfo>> {
-        vec![Box::new(Testcommand)]
+        vec![Box::new(TestcommandCommand), Box::new(ViewCommand)]
     }
 
     pub fn new() -> Self {
@@ -27,53 +34,76 @@ impl Handler {
         for command in Handler::get_commands() {
             command_info.insert(command.get_name(), command);
         }
-        Handler { command_info }
+        let command_info = Arc::new(RwLock::new(command_info));
+        Handler {
+            commands: command_info,
+        }
     }
 }
 
 #[async_trait]
 impl EventHandler for Handler {
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
-        if let Interaction::ApplicationCommand(command) = interaction {
-            println!("Received command interaction: {:#?}", command);
+        if let Interaction::ApplicationCommand(interaction) = interaction {
+            println!("Received command interaction: {:#?}", interaction);
 
-            let content = self
-                .command_info
-                .get(command.data.name.as_str())
-                .map(|command_info| command_info.run(&command.data.options))
-                .unwrap_or_else(|| "not implemented :(".to_string());
+            let commands = Arc::clone(&self.commands);
 
-            if let Err(why) = command
-                .create_interaction_response(&ctx.http, |response| {
-                    response
-                        .kind(InteractionResponseType::ChannelMessageWithSource)
-                        .interaction_response_data(|message| message.content(content))
-                })
-                .await
-            {
-                println!("Cannot respond to slash command: {}", why);
-            }
+            tokio::spawn(async move {
+                let commands = commands.read().await;
+
+                async fn get_response(
+                    commands: &Commands,
+                    interaction: &ApplicationCommandInteraction,
+                ) -> String {
+                    let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
+                        return "not implemented :(".to_string();
+                    };
+                    command_info
+                        .run(create_command_options(&interaction.data.options))
+                        .await
+                }
+
+                let content = get_response(&commands, &interaction).await;
+
+                drop(commands);
+
+                if let Err(why) = interaction
+                    .create_interaction_response(&ctx.http, |response| {
+                        response
+                            .kind(InteractionResponseType::ChannelMessageWithSource)
+                            .interaction_response_data(|message| message.content(content))
+                    })
+                    .await
+                {
+                    println!("Cannot respond to slash command: {}", why);
+                }
+            });
         }
     }
 
     async fn ready(&self, ctx: Context, ready: Ready) {
         println!("{} is connected!", ready.user.name);
+        let commands = self.commands.read().await;
 
         fn register_commands<'a>(
-            handler: &Handler,
-            commands: &'a mut CreateApplicationCommands,
+            commands: &HashMap<&str, Box<dyn CommandInfo>>,
+            commands_builder: &'a mut CreateApplicationCommands,
         ) -> &'a mut CreateApplicationCommands {
-            for (_, command_info) in handler.command_info.iter() {
-                commands.create_application_command(|command| command_info.register(command));
+            for (_, command_info) in commands.iter() {
+                commands_builder
+                    .create_application_command(|command| command_info.register(command));
             }
-            commands
+            commands_builder
         }
 
         let guild_id = env::var("GUILD_ID");
         if let Ok(guild_id) = guild_id {
             let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
             let commands = guild_id
-                .set_application_commands(&ctx.http, |commands| register_commands(self, commands))
+                .set_application_commands(&ctx.http, |commands_builder| {
+                    register_commands(&commands, commands_builder)
+                })
                 .await
                 .unwrap();
 
@@ -82,11 +112,12 @@ impl EventHandler for Handler {
                 commands.len()
             );
         } else {
-            let commands = Command::set_global_application_commands(&ctx.http, |commands| {
-                register_commands(self, commands)
-            })
-            .await
-            .unwrap();
+            let commands =
+                Command::set_global_application_commands(&ctx.http, |commands_builder| {
+                    register_commands(&commands, commands_builder)
+                })
+                .await
+                .unwrap();
 
             println!("Published {} global application commands", commands.len());
         }
