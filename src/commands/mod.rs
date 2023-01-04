@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use craftserver::CommandOptions;
 use serenity::builder::{CreateApplicationCommand, CreateInteractionResponseData};
 
+pub mod create_feed;
 pub mod testcommand;
 pub mod view;
 

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::env;
 use std::sync::Arc;
 
+use commands::create_feed::CreateFeedCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
@@ -16,6 +17,8 @@ use serenity::model::gateway::Ready;
 use serenity::model::id::GuildId;
 use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
 use serenity::prelude::*;
+use sqlx::postgres::PgPoolOptions;
+use sqlx::{Pool, Postgres};
 use tokio::sync::RwLock;
 
 use crate::commands::CommandResponse;
@@ -24,21 +27,29 @@ pub type Commands = HashMap<&'static str, Box<dyn CommandInfo>>;
 
 struct Handler {
     pub commands: Arc<RwLock<Commands>>,
+    pub db_pool: Pool<Postgres>,
 }
 
 impl Handler {
-    fn get_commands() -> Vec<Box<dyn CommandInfo>> {
-        vec![Box::new(TestcommandCommand), Box::new(ViewCommand)]
+    fn get_commands(db: &Pool<Postgres>) -> Vec<Box<dyn CommandInfo>> {
+        vec![
+            Box::new(TestcommandCommand),
+            Box::new(ViewCommand),
+            Box::new(CreateFeedCommand {
+                db_pool: db.clone(),
+            }),
+        ]
     }
 
-    pub fn new() -> Self {
+    pub fn new(db: Pool<Postgres>) -> Self {
         let mut command_info = HashMap::new();
-        for command in Handler::get_commands() {
+        for command in Handler::get_commands(&db) {
             command_info.insert(command.get_name(), command);
         }
         let command_info = Arc::new(RwLock::new(command_info));
         Handler {
             commands: command_info,
+            db_pool: db,
         }
     }
 }
@@ -131,12 +142,23 @@ impl EventHandler for Handler {
 async fn main() {
     dotenvy::dotenv().unwrap();
 
-    // Configure the client with your Discord bot token in the environment.
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");
+    let db_url = env::var("DATABASE_URL").expect("Expected a database url in the environment");
+
+    let db_pool = PgPoolOptions::new()
+        .max_connections(5)
+        .connect(&db_url)
+        .await
+        .expect("failed to connect to database");
+
+    sqlx::migrate!()
+        .run(&db_pool)
+        .await
+        .expect("failed to run migrations");
 
     // Build our client.
     let mut client = Client::builder(token, GatewayIntents::empty())
-        .event_handler(Handler::new())
+        .event_handler(Handler::new(db_pool))
         .await
         .expect("Error creating client");
 
