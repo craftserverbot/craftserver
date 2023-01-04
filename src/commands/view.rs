@@ -4,13 +4,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, INVALID_REQUEST};
+use lazy_static::lazy_static;
 use minecraft_slp::{ping_or_timeout, PingError};
+use regex::{Regex, RegexBuilder};
 use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
-use regex::{Regex, RegexBuilder};
-use lazy_static::lazy_static;
 
 use super::{CommandInfo, CommandResponse};
 
@@ -154,36 +154,42 @@ fn decode_image(image_url: &str) -> Option<Vec<u8>> {
 
 fn format_code_to_ansi(mut text: String) -> String {
     lazy_static! {
-    static ref base_formats: Vec<(String, String)> = vec![
-        ('0', "30"),
-        ('1', "34"),
-        ('2', "32"),
-        ('3', "36"),
-        ('4', "31"),
-        ('5', "35"),
-        ('6', "33"),
-        ('7', "37"),
-        ('8', "90"),
-        ('9', "94"),
-        ('a', "92"),
-        ('b', "96"),
-        ('c', "91"),
-        ('d', "95"),
-        ('e', "93"),
-        ('f', "97"),
-    ].into_iter()
-    .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m"))).collect();
-
-    static ref persistant_formats: Vec<(String, String)> = vec![('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")].into_iter()
-        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m"))).collect();
-
-    static ref unused_formats: Vec<(String, String)> = vec!['k'].into_iter().map(|code| (code.to_string(), String::new())).collect();
+        static ref BASE_FORMATS: Vec<(String, String)> = vec![
+            ('0', "30"),
+            ('1', "34"),
+            ('2', "32"),
+            ('3', "36"),
+            ('4', "31"),
+            ('5', "35"),
+            ('6', "33"),
+            ('7', "37"),
+            ('8', "90"),
+            ('9', "94"),
+            ('a', "92"),
+            ('b', "96"),
+            ('c', "91"),
+            ('d', "95"),
+            ('e', "93"),
+            ('f', "97"),
+        ]
+        .into_iter()
+        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m")))
+        .collect();
+        static ref PERSISTANT_FORMATS: Vec<(String, String)> =
+            vec![('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")]
+                .into_iter()
+                .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m")))
+                .collect();
+        static ref UNUSED_FORMATS: Vec<(String, String)> = vec!['k']
+            .into_iter()
+            .map(|code| (code.to_string(), String::new()))
+            .collect();
     }
 
-    let formats = base_formats
+    let formats = BASE_FORMATS
         .iter()
-        .chain(persistant_formats.iter())
-        .chain(unused_formats.iter());
+        .chain(PERSISTANT_FORMATS.iter())
+        .chain(UNUSED_FORMATS.iter());
 
     for (code, ansi) in formats {
         text = text.replace(code, ansi);
@@ -192,7 +198,8 @@ fn format_code_to_ansi(mut text: String) -> String {
     text = text.replace('`', "\u{200b}`");
 
     lazy_static! {
-        static ref LEADING_WHITESPACE: Regex = RegexBuilder::new("^\\s+").multi_line(true).build().unwrap();
+        static ref LEADING_WHITESPACE: Regex =
+            RegexBuilder::new("^\\s+").multi_line(true).build().unwrap();
     }
 
     text = LEADING_WHITESPACE.replace_all(&text, "").to_string();
