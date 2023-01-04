@@ -9,6 +9,8 @@ use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
+use regex::{Regex, RegexBuilder};
+use lazy_static::lazy_static;
 
 use super::{CommandInfo, CommandResponse};
 
@@ -151,7 +153,8 @@ fn decode_image(image_url: &str) -> Option<Vec<u8>> {
 }
 
 fn format_code_to_ansi(mut text: String) -> String {
-    let base_formats = [
+    lazy_static! {
+    static ref base_formats: Vec<(String, String)> = vec![
         ('0', "30"),
         ('1', "34"),
         ('2', "32"),
@@ -168,13 +171,14 @@ fn format_code_to_ansi(mut text: String) -> String {
         ('d', "95"),
         ('e', "93"),
         ('f', "97"),
-    ]
-    .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m")));
+    ].into_iter()
+    .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m"))).collect();
 
-    let persistant_formats = [('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")]
-        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m")));
+    static ref persistant_formats: Vec<(String, String)> = vec![('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")].into_iter()
+        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m"))).collect();
 
-    let unused_formats = ['k'].map(|code| (code.to_string(), String::new()));
+    static ref unused_formats: Vec<(String, String)> = vec!['k'].into_iter().map(|code| (code.to_string(), String::new())).collect();
+    }
 
     let formats = base_formats
         .iter()
@@ -186,6 +190,12 @@ fn format_code_to_ansi(mut text: String) -> String {
     }
 
     text = text.replace('`', "\u{200b}`");
+
+    lazy_static! {
+        static ref LEADING_WHITESPACE: Regex = RegexBuilder::new("^\\s+").multi_line(true).build().unwrap();
+    }
+
+    text = LEADING_WHITESPACE.replace_all(&text, "").to_string();
 
     text
 }
