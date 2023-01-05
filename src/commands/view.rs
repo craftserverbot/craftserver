@@ -5,10 +5,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 use craftserver::{CommandOptions, INVALID_REQUEST};
 use lazy_static::lazy_static;
-use minecraft_slp::{ping_or_timeout, PingError};
+use minecraft_slp::{ping_or_timeout, PingError, ServerPingInfo};
 use regex::{Regex, RegexBuilder};
+use serenity::builder::{CreateEmbed, CreateInteractionResponseData, CreateMessage};
 use serenity::model::prelude::command::CommandOptionType;
-use serenity::model::prelude::interaction::application_command::CommandDataOption;
+use serenity::model::prelude::interaction::application_command::{
+    ApplicationCommandInteraction, CommandDataOption,
+};
+use serenity::prelude::Context;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
 
@@ -40,76 +44,101 @@ impl CommandInfo for ViewCommand {
             })
     }
 
-    async fn run<'a>(&self, options: CommandOptions<'a>) -> CommandResponse<'a> {
+    async fn run<'a>(
+        &self,
+        _ctx: &Context,
+        _interaction: &ApplicationCommandInteraction,
+        options: CommandOptions<'a>,
+    ) -> CommandResponse<'a> {
         let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
             return CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
                 }))
         };
 
-        let (address, port) = match split_address(&address_string) {
-            Some(value) => value,
-            None => (address_string.clone(), 25565),
-        };
+        let (address, port) = parse_address(&address_string);
 
-        const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
+        let ping = ping_or_timeout((address, port), PING_TIMEOUT).await;
+        CommandResponse::Message(Box::new(|mut message| {
+            let (image, embed) = create_server_info_builder(ping, address_string);
 
-        let ping = ping_or_timeout((address, port), Duration::from_secs(2)).await;
-        match ping {
-            Ok(ping) => {
-                println!("{:?} {:?}", ping.0, ping.1);
-                CommandResponse::Message(Box::new(move |mut message| {
-                    let mut has_image = false;
+            if let Some(image) = image {
+                message = message.add_file(image);
+            }
 
-                    if let Some(image_url) = ping.0.favicon {
-                        if let Some(image) = decode_image(&image_url) {
-                            message = message.add_file(AttachmentType::Bytes {
-                                data: Cow::Owned(image),
-                                filename: "favicon.png".to_string(),
-                            });
-                            has_image = true;
-                        }
+            message.embed(embed)
+        }))
+    }
+}
+
+pub const PING_TIMEOUT: Duration = Duration::from_secs(2);
+
+pub fn create_server_info_builder<'a>(
+    ping: Result<(ServerPingInfo, Duration), PingError>,
+    address_string: String,
+) -> (
+    Option<AttachmentType<'a>>,
+    Box<dyn Send + for<'b> FnOnce(&'b mut CreateEmbed) -> &'b mut CreateEmbed>,
+) {
+    const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
+
+    match ping {
+        Ok(ping) => {
+            let mut image = None;
+
+            if let Some(image_url) = ping.0.favicon {
+                if let Some(data) = decode_image(&image_url) {
+                    image = Some(AttachmentType::Bytes {
+                        data: Cow::Owned(data),
+                        filename: "favicon.png".to_string(),
+                    });
+                }
+            }
+
+            let image_attached = image.is_some();
+
+            (
+                image,
+                Box::new(move |mut embed| {
+                    embed = embed
+                        .title(address_string)
+                        .footer(|footer| footer.text(format!("Ping: {}ms", ping.1.as_millis())))
+                        .color(Color::KERBAL)
+                        .field("Status", ":green_circle: Online", true);
+
+                    if let Some(players) = ping.0.players {
+                        embed = embed.field(
+                            "Players",
+                            format!("{}/{}", players.online, players.max),
+                            true,
+                        )
                     }
 
-                    message.embed(|mut embed| {
-                        embed = embed
-                            .title(address_string)
-                            .footer(|footer| footer.text(format!("Ping: {}ms", ping.1.as_millis())))
-                            .color(Color::KERBAL)
-                            .field("Status", ":green_circle: Online", true);
+                    if image_attached {
+                        embed = embed.thumbnail("attachment://favicon.png");
+                    }
 
-                        if let Some(players) = ping.0.players {
-                            embed = embed.field(
-                                "Players",
-                                format!("{}/{}", players.online, players.max),
-                                true,
-                            )
-                        }
+                    if let Some(version) = ping.0.version {
+                        embed = embed.field("Version", version.name, false);
+                    }
 
-                        if has_image {
-                            embed = embed.thumbnail("attachment://favicon.png");
-                        }
+                    if let Some(description) = ping.0.description {
+                        let text = match description.extra {
+                            Some(text) => text.to_markdown(),
+                            None => description.text,
+                        };
+                        let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
+                        embed = embed.description(text);
+                    }
 
-                        if let Some(version) = ping.0.version {
-                            embed = embed.field("Version", version.name, false);
-                        }
-
-                        if let Some(description) = ping.0.description {
-                            let text = match description.extra {
-                                Some(text) => text.to_markdown(),
-                                None => description.text,
-                            };
-                            let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
-                            embed = embed.description(text);
-                        }
-
-                        embed
-                    })
-                }))
-            }
-            Err(PingError::Parse(err)) => CommandResponse::Message(Box::new(|message| {
-                message.embed(move |mut embed| {
-                    embed = embed
+                    embed
+                }),
+            )
+        }
+        Err(PingError::Parse(err)) => (
+            None,
+            Box::new(move |mut embed| {
+                embed = embed
                     .title(address_string)
                     .color(Color::GOLD)
                     .field("Status", ":green_circle: Online", false)
@@ -120,21 +149,30 @@ impl CommandInfo for ViewCommand {
                     )
                     .thumbnail(PACK_PNG_URL);
 
-                    if std::env::var("DEBUG").is_ok() {
-                        embed = embed.field(
-                            "Debug Details",
-                            format!("{err} (`{}`)", format!("{:?}", err).replace('`', "'")),
-                            false,
-                        );
-                    }
+                if std::env::var("DEBUG").is_ok() {
+                    embed = embed.field(
+                        "Debug Details",
+                        format!("{err} (`{}`)", format!("{:?}", err).replace('`', "'")),
+                        false,
+                    );
+                }
 
-                    embed
-                })
-            })),
-            Err(_) => CommandResponse::Message(Box::new(|message| {
-                message.embed(move |embed| embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Check if the server is online.\n2. Older versions of the game may be incompatible.\n3. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL))
-            })),
-        }
+                embed
+            }),
+        ),
+        Err(_) => (
+            None,
+            Box::new(move |embed| {
+                embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Check if the server is online.\n2. Older versions of the game may be incompatible.\n3. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL)
+            }),
+        ),
+    }
+}
+
+pub fn parse_address(address_string: &str) -> (String, u16) {
+    match split_address(address_string) {
+        Some(value) => value,
+        None => (address_string.to_string(), 25565),
     }
 }
 

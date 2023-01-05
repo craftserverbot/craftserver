@@ -1,6 +1,8 @@
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
 use std::collections::HashMap;
 
+pub mod models;
+
 pub type CommandOptions<'a> = HashMap<&'a str, &'a CommandDataOption>;
 
 pub fn create_command_options(options: &[CommandDataOption]) -> CommandOptions {

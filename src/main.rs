@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::env;
 use std::sync::Arc;
 
+use commands::activate_feeds::ActivateFeedsCommand;
 use commands::create_feed::CreateFeedCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
@@ -38,6 +39,9 @@ impl Handler {
             Box::new(CreateFeedCommand {
                 db_pool: db.clone(),
             }),
+            Box::new(ActivateFeedsCommand {
+                db_pool: db.clone(),
+            }),
         ]
     }
 
@@ -67,17 +71,22 @@ impl EventHandler for Handler {
 
                 async fn get_response<'a>(
                     commands: &'a Commands,
+                    ctx: &Context,
                     interaction: &'a ApplicationCommandInteraction,
                 ) -> CommandResponse<'a> {
                     let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
                         return CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string())));
                     };
                     command_info
-                        .run(create_command_options(&interaction.data.options))
+                        .run(
+                            ctx,
+                            interaction,
+                            create_command_options(&interaction.data.options),
+                        )
                         .await
                 }
 
-                let content = get_response(&commands, &interaction).await;
+                let content = get_response(&commands, &ctx, &interaction).await;
 
                 if let Err(why) = interaction
                     .create_interaction_response(&ctx.http, |response| match content {

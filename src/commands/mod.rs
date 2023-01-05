@@ -1,7 +1,12 @@
 use async_trait::async_trait;
 use craftserver::CommandOptions;
-use serenity::builder::{CreateApplicationCommand, CreateInteractionResponseData};
+use serenity::{
+    builder::{CreateApplicationCommand, CreateInteractionResponseData},
+    model::prelude::interaction::application_command::ApplicationCommandInteraction,
+    prelude::Context,
+};
 
+pub mod activate_feeds;
 pub mod create_feed;
 pub mod testcommand;
 pub mod view;
@@ -25,5 +30,10 @@ pub trait CommandInfo: Sync + Send {
         &self,
         command: &'a mut CreateApplicationCommand,
     ) -> &'a mut CreateApplicationCommand;
-    async fn run<'a>(&self, options: CommandOptions<'a>) -> CommandResponse<'a>;
+    async fn run<'a>(
+        &self,
+        ctx: &Context,
+        interaction: &ApplicationCommandInteraction,
+        options: CommandOptions<'a>,
+    ) -> CommandResponse<'a>;
 }
