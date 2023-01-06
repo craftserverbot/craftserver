@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use craftserver::CommandOptions;
+use craftserver::{CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommand,
     model::prelude::interaction::application_command::ApplicationCommandInteraction,
@@ -12,12 +12,14 @@ const NAME: &str = "testcommand";
 
 pub struct TestcommandCommand;
 
-#[async_trait]
-impl CommandInfo for TestcommandCommand {
+impl Named for TestcommandCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
+}
 
+#[async_trait]
+impl CommandInfo for TestcommandCommand {
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,

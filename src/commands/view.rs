@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, INVALID_REQUEST};
+use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use lazy_static::lazy_static;
 use minecraft_slp::{ping_or_timeout, PingError, ServerPingInfo};
 use regex::{Regex, RegexBuilder};
@@ -22,12 +22,14 @@ const NAME: &str = "view";
 
 pub struct ViewCommand;
 
-#[async_trait]
-impl CommandInfo for ViewCommand {
+impl Named for ViewCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
+}
 
+#[async_trait]
+impl CommandInfo for ViewCommand {
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,

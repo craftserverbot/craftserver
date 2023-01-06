@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use craftserver::{CommandOptions, INVALID_REQUEST};
+use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use serenity::{
     builder::CreateApplicationCommand,
     model::prelude::{
@@ -20,12 +20,14 @@ pub struct CreateFeedCommand {
     pub db_pool: PgPool,
 }
 
-#[async_trait]
-impl CommandInfo for CreateFeedCommand {
+impl Named for CreateFeedCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
+}
 
+#[async_trait]
+impl CommandInfo for CreateFeedCommand {
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,

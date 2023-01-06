@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use craftserver::CommandOptions;
+use craftserver::{CommandOptions, Named};
 use serenity::{
     builder::{CreateApplicationCommand, CreateInteractionResponseData},
     model::prelude::interaction::application_command::ApplicationCommandInteraction,
@@ -24,8 +24,7 @@ pub enum CommandResponse<'a> {
 }
 
 #[async_trait]
-pub trait CommandInfo: Sync + Send {
-    fn get_name(&self) -> &'static str;
+pub trait CommandInfo: Sync + Send + Named {
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,

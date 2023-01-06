@@ -15,6 +15,24 @@
     },
     "query": "insert into update_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);"
   },
+  "c8b4dff4e7cb3e3de5fe8871992fec916313510a318c5040076677b401c69994": {
+    "describe": {
+      "columns": [
+        {
+          "name": "guild_id",
+          "ordinal": 0,
+          "type_info": "Int8"
+        }
+      ],
+      "nullable": [
+        false
+      ],
+      "parameters": {
+        "Left": []
+      }
+    },
+    "query": "select distinct (guild_id) from update_feeds;"
+  },
   "f8e0c8184afa6b63aca4153ce95081428ed3b04921cb75dbcd5f6421c1a6a969": {
     "describe": {
       "columns": [

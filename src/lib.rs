@@ -1,5 +1,5 @@
 use serenity::model::prelude::interaction::application_command::CommandDataOption;
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 pub mod models;
 
@@ -14,3 +14,36 @@ pub fn create_command_options(options: &[CommandDataOption]) -> CommandOptions {
 }
 
 pub const INVALID_REQUEST: &str = "failed: invalid request";
+
+pub trait DurationExt {
+    fn from_mins(mins: u64) -> Self;
+    // fn from_hours(hours: u64) -> Self;
+}
+
+impl DurationExt for Duration {
+    fn from_mins(mins: u64) -> Self {
+        const MINUTE_LENGTH: u64 = 60;
+        Duration::from_secs(mins * MINUTE_LENGTH)
+    }
+}
+
+pub trait Named {
+    fn get_name(&self) -> &'static str;
+}
+
+impl<T: Named + ?Sized> Named for Box<T> {
+    fn get_name(&self) -> &'static str {
+        (**self).get_name()
+    }
+}
+
+pub fn map_named<T>(named_values: Vec<T>) -> HashMap<&'static str, T>
+where
+    T: Named,
+{
+    let mut named_value_map = HashMap::new();
+    for value in named_values.into_iter() {
+        named_value_map.insert(value.get_name(), value);
+    }
+    named_value_map
+}

@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use craftserver::{models::UpdateFeed, CommandOptions, INVALID_REQUEST};
+use craftserver::{models::UpdateFeed, CommandOptions, Named, INVALID_REQUEST};
 use minecraft_slp::ping_or_timeout;
 use serenity::{
     builder::CreateApplicationCommand,
@@ -24,12 +24,14 @@ pub struct ActivateFeedsCommand {
     pub db_pool: PgPool,
 }
 
-#[async_trait]
-impl CommandInfo for ActivateFeedsCommand {
+impl Named for ActivateFeedsCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
+}
 
+#[async_trait]
+impl CommandInfo for ActivateFeedsCommand {
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,
@@ -58,13 +60,7 @@ impl CommandInfo for ActivateFeedsCommand {
         let interaction = interaction.clone();
 
         tokio::spawn(async move {
-            let feeds = query_as!(
-                UpdateFeed,
-                "select * from update_feeds where guild_id = $1;",
-                guild_id
-            )
-            .fetch_all(&db_pool)
-            .await;
+            let feeds = UpdateFeed::all_from_guild(&db_pool, guild_id).await;
 
             match feeds {
                 Ok(feeds) => {
