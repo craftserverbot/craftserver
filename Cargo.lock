@@ -186,6 +186,7 @@ dependencies = [
  "regex",
  "serenity",
  "sqlx",
+ "thiserror",
  "tokio",
 ]
 

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named};
 use serenity::{
@@ -5,6 +7,8 @@ use serenity::{
     model::prelude::interaction::application_command::ApplicationCommandInteraction,
     prelude::Context,
 };
+
+use crate::Bot;
 
 use super::{CommandInfo, CommandResponse};
 
@@ -20,6 +24,10 @@ impl Named for TestcommandCommand {
 
 #[async_trait]
 impl CommandInfo for TestcommandCommand {
+    fn new(_bot: Arc<Bot>) -> Self {
+        Self
+    }
+
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,
@@ -30,7 +38,7 @@ impl CommandInfo for TestcommandCommand {
     async fn run<'a>(
         &self,
         _ctx: &Context,
-        _interaction: &ApplicationCommandInteraction,
+        _interaction: &'a ApplicationCommandInteraction,
         _options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
         CommandResponse::Message(Box::new(|message| {

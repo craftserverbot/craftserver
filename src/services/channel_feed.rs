@@ -1,3 +1,20 @@
+use crate::{
+    commands::view::{create_server_info_builder, PING_TIMEOUT},
+    Bot,
+};
+use async_trait::async_trait;
+use craftserver::{
+    models::UpdateFeed,
+    task_pool::{NamedTaskPool, NamedTaskPoolError},
+    DurationExt, Named,
+};
+use minecraft_slp::ping_or_timeout;
+use serenity::{
+    http::Http,
+    model::prelude::{ChannelId, GuildId},
+    prelude::Context,
+};
+use sqlx::PgPool;
 use std::{
     collections::HashSet,
     error::Error,
@@ -5,39 +22,21 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-
-use async_trait::async_trait;
-use craftserver::{models::UpdateFeed, DurationExt, Named};
-use minecraft_slp::ping_or_timeout;
-use serenity::{
-    model::prelude::{ChannelId, GuildId},
-    prelude::Context,
-};
-use sqlx::PgPool;
-use tokio::sync::RwLock;
+use tokio::sync::{broadcast, mpsc::error::TryRecvError, RwLock};
 use tokio::time::{interval, interval_at, Interval};
-
-use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 
 use super::Service;
 
+#[derive(Debug, Clone)]
+struct ShutdownSignal;
+
 pub struct ChannelFeedService {
     db_pool: PgPool,
-    listened_guilds: HashSet<i64>,
-    shutdown_handle: Option<Arc<RwLock<bool>>>,
+    tasks: NamedTaskPool<i64, ShutdownSignal>,
+    running: bool,
 }
 
-impl ChannelFeedService {
-    pub fn new(db_pool: PgPool) -> Self {
-        Self {
-            db_pool,
-            listened_guilds: HashSet::new(),
-            shutdown_handle: None,
-        }
-    }
-}
-
-const NAME: &str = "channel-feed";
+pub const NAME: &str = "channel-feed";
 
 impl Named for ChannelFeedService {
     fn get_name(&self) -> &'static str {
@@ -49,21 +48,52 @@ impl Named for ChannelFeedService {
 impl Service for ChannelFeedService {
     async fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
         let guilds = UpdateFeed::all_guilds(&self.db_pool).await?;
-        let shutdown_handle = Arc::new(RwLock::new(false));
-        self.shutdown_handle = Some(shutdown_handle.clone());
+
+        self.running = true;
 
         for guild in guilds {
-            let shutdown_handle = shutdown_handle.clone();
-            let http = ctx.http.clone();
-            let db_pool = self.db_pool.clone();
+            self.spawn_guild_worker(ctx.http.clone(), guild).await;
+        }
 
-            tokio::spawn(async move {
+        Ok(())
+    }
+
+    async fn stop(&mut self) -> Result<(), Box<dyn Error>> {
+        self.running = false;
+        self.tasks.broadcast(&ShutdownSignal).await;
+
+        Ok(())
+    }
+}
+
+impl ChannelFeedService {
+    pub fn new(db_pool: PgPool) -> Self {
+        Self {
+            db_pool,
+            tasks: NamedTaskPool::new(),
+            running: false,
+        }
+    }
+
+    pub async fn spawn_guild_worker(&mut self, http: Arc<Http>, guild: i64) {
+        if !self.running {
+            return;
+        }
+
+        if self.tasks.task_handles.read().await.contains_key(&guild) {
+            return;
+        }
+
+        let db_pool = self.db_pool.clone();
+
+        self.tasks
+            .spawn_as(guild, |mut rx| async move {
                 // println!("debug: created feed worker for server {guild}");
 
                 // TODO: implement me
-                let fast_updates = black_box(true);
+                let fast_updates = black_box(false);
 
-                const FAST_UPDATE_TIME: u64 = 1;
+                const FAST_UPDATE_TIME: u64 = 1; // FIXME: should be longer at some point
                 const NORMAL_UPDATE_TIME: u64 = 20;
 
                 let interval_duration = Duration::from_mins(if fast_updates {
@@ -76,9 +106,10 @@ impl Service for ChannelFeedService {
                 loop {
                     interval.tick().await;
 
-                    let should_shutdown = *shutdown_handle.read().await;
-                    if should_shutdown {
-                        break;
+                    // shutdown if a signal has been recieved
+                    match rx.try_recv() {
+                        Err(TryRecvError::Empty) => {}
+                        _ => break,
                     }
 
                     let feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
@@ -131,19 +162,19 @@ impl Service for ChannelFeedService {
                         }
                     };
                 }
-            });
-
-            self.listened_guilds.insert(guild);
-        }
-
-        Ok(())
+            })
+            .await
+            .expect("failed to start channel feed worker");
     }
 
-    async fn stop(&mut self) -> Result<(), Box<dyn Error>> {
-        if let Some(handle) = self.shutdown_handle.clone() {
-            *(handle.write().await) = true;
+    pub async fn disable_guild_worker(
+        &mut self,
+        guild: i64,
+    ) -> Result<(), NamedTaskPoolError<i64>> {
+        if !self.running {
+            return Ok(());
         }
 
-        Ok(())
+        self.tasks.send(&guild, ShutdownSignal).await
     }
 }

@@ -1,12 +1,14 @@
 pub mod commands;
 pub mod services;
 
+use std::any::Any;
 use std::collections::HashMap;
 use std::env;
 use std::sync::Arc;
 
 use commands::activate_feeds::ActivateFeedsCommand;
 use commands::create_feed::CreateFeedCommand;
+use commands::services::ServicesCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
@@ -27,48 +29,68 @@ use tokio::sync::RwLock;
 
 use crate::commands::CommandResponse;
 
-pub type Commands = HashMap<&'static str, Box<dyn CommandInfo>>;
-pub type Services = HashMap<&'static str, Box<dyn Service>>;
+pub type Commands = HashMap<&'static str, Box<dyn CommandInfo + 'static>>;
+pub type AllServices = HashMap<&'static str, Box<Arc<RwLock<dyn Service + 'static>>>>;
+
+pub struct Bot {
+    pub services: RwLock<Services>,
+    pub db_pool: Pool<Postgres>,
+    pub commands: RwLock<Commands>,
+}
+
+pub struct Services {
+    pub all: AllServices,
+    pub channel_feed: Arc<RwLock<ChannelFeedService>>,
+}
 
 struct Handler {
-    pub commands: Arc<RwLock<Commands>>,
-    pub services: Arc<RwLock<Services>>,
-    pub db_pool: Pool<Postgres>,
+    pub bot: Arc<Bot>,
 }
 
 impl Handler {
-    fn get_commands(db_pool: &Pool<Postgres>) -> HashMap<&'static str, Box<dyn CommandInfo>> {
+    fn get_commands(bot: Arc<Bot>) -> Commands {
         let services: Vec<Box<dyn CommandInfo>> = vec![
-            Box::new(TestcommandCommand),
-            Box::new(ViewCommand),
-            Box::new(CreateFeedCommand {
-                db_pool: db_pool.clone(),
-            }),
-            Box::new(ActivateFeedsCommand {
-                db_pool: db_pool.clone(),
-            }),
+            Box::new(TestcommandCommand::new(bot.clone())),
+            Box::new(ViewCommand::new(bot.clone())),
+            Box::new(CreateFeedCommand::new(bot.clone())),
+            Box::new(ServicesCommand::new(bot.clone())),
+            Box::new(ActivateFeedsCommand::new(bot)),
         ];
 
         map_named(services)
     }
 
-    fn get_services(db_pool: &Pool<Postgres>) -> HashMap<&'static str, Box<dyn Service>> {
-        let services: Vec<Box<dyn Service>> =
-            vec![Box::new(ChannelFeedService::new(db_pool.clone()))];
-
-        map_named(services)
+    fn create_all_services(services: &mut Services) {
+        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> =
+            vec![Box::new(services.channel_feed.clone())];
+        let all_services = map_named(all_services);
+        services.all = all_services;
     }
 
-    pub fn new(db_pool: Pool<Postgres>) -> Self {
-        let commands = Arc::new(RwLock::new(Handler::get_commands(&db_pool)));
+    pub async fn new(db_pool: Pool<Postgres>) -> Self {
+        let mut services = Services {
+            all: HashMap::new(),
+            channel_feed: Arc::new(RwLock::new(ChannelFeedService::new(db_pool.clone()))),
+        };
 
-        let services = Arc::new(RwLock::new(Handler::get_services(&db_pool)));
+        let services = tokio::task::spawn_blocking(move || {
+            Self::create_all_services(&mut services);
+            services
+        })
+        .await
+        .unwrap();
 
-        Handler {
-            commands,
+        let bot = Arc::new(Bot {
             db_pool,
-            services,
-        }
+            services: RwLock::new(services),
+            commands: RwLock::new(HashMap::new()),
+        });
+
+        let mut commands = bot.commands.write().await;
+        *commands = Handler::get_commands(bot.clone());
+        drop(commands);
+
+        Handler { bot }
     }
 }
 
@@ -78,11 +100,9 @@ impl EventHandler for Handler {
         if let Interaction::ApplicationCommand(interaction) = interaction {
             println!("Received command interaction: {:#?}", interaction);
 
-            let commands = Arc::clone(&self.commands);
+            let bot = Arc::clone(&self.bot);
 
             tokio::spawn(async move {
-                let commands = commands.read().await;
-
                 async fn get_response<'a>(
                     commands: &'a Commands,
                     ctx: &Context,
@@ -100,6 +120,7 @@ impl EventHandler for Handler {
                         .await
                 }
 
+                let commands = bot.commands.read().await;
                 let content = get_response(&commands, &ctx, &interaction).await;
 
                 if let Err(why) = interaction
@@ -124,8 +145,6 @@ impl EventHandler for Handler {
 
         // publish commands
         {
-            let commands = self.commands.read().await;
-
             fn register_commands<'a>(
                 commands: &HashMap<&str, Box<dyn CommandInfo>>,
                 commands_builder: &'a mut CreateApplicationCommands,
@@ -137,12 +156,14 @@ impl EventHandler for Handler {
                 commands_builder
             }
 
+            let command_info_handle = self.bot.commands.read().await;
+
             let guild_id = env::var("GUILD_ID");
             if let Ok(guild_id) = guild_id {
                 let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
                 let commands = guild_id
                     .set_application_commands(&ctx.http, |commands_builder| {
-                        register_commands(&commands, commands_builder)
+                        register_commands(&command_info_handle, commands_builder)
                     })
                     .await
                     .unwrap();
@@ -154,7 +175,7 @@ impl EventHandler for Handler {
             } else {
                 let commands =
                     Command::set_global_application_commands(&ctx.http, |commands_builder| {
-                        register_commands(&commands, commands_builder)
+                        register_commands(&command_info_handle, commands_builder)
                     })
                     .await
                     .unwrap();
@@ -165,9 +186,10 @@ impl EventHandler for Handler {
 
         // start services
         {
-            let mut services = self.services.write().await;
+            let services = self.bot.services.read().await;
 
-            for (name, service) in services.iter_mut() {
+            for (name, service) in services.all.iter() {
+                let mut service = service.write().await;
                 match service.start(&ctx).await {
                     Ok(_) => println!("started {name} service"),
                     Err(err) => eprintln!("failed to start {name} service: {err}"),
@@ -195,8 +217,8 @@ async fn main() {
         .await
         .expect("failed to run migrations");
 
-    let handler = Handler::new(db_pool);
-    let services = handler.services.clone();
+    let handler = Handler::new(db_pool).await;
+    let bot = handler.bot.clone();
     let mut client = Client::builder(token, GatewayIntents::empty())
         .event_handler(handler)
         .await
@@ -210,9 +232,11 @@ async fn main() {
                 .await
                 .expect("failed to listen for ctrl c");
             {
-                let mut services = services.write().await;
+                let services = bot.services.read().await;
 
-                for (name, service) in services.iter_mut() {
+                for (name, service) in services.all.iter() {
+                    let mut service = service.write().await;
+
                     match service.stop().await {
                         Ok(_) => println!("stopped {name} service"),
                         Err(err) => eprintln!("failed to stop {name} service: {err}"),

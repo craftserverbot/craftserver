@@ -1,3 +1,5 @@
+use std::{any::Any, sync::Arc};
+
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use serenity::{
@@ -10,14 +12,18 @@ use serenity::{
 };
 use sqlx::{query, PgPool};
 
-use crate::commands::view::parse_address;
+use crate::{
+    commands::view::parse_address,
+    services::channel_feed::{self, ChannelFeedService},
+    Bot,
+};
 
 use super::{CommandInfo, CommandResponse};
 
 const NAME: &str = "create-feed";
 
 pub struct CreateFeedCommand {
-    pub db_pool: PgPool,
+    pub bot: Arc<Bot>,
 }
 
 impl Named for CreateFeedCommand {
@@ -28,6 +34,10 @@ impl Named for CreateFeedCommand {
 
 #[async_trait]
 impl CommandInfo for CreateFeedCommand {
+    fn new(bot: Arc<Bot>) -> Self {
+        Self { bot }
+    }
+
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,
@@ -55,8 +65,8 @@ impl CommandInfo for CreateFeedCommand {
 
     async fn run<'a>(
         &self,
-        _ctx: &Context,
-        interaction: &ApplicationCommandInteraction,
+        ctx: &Context,
+        interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
         let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
@@ -91,7 +101,7 @@ impl CommandInfo for CreateFeedCommand {
             channel_id,
             server_id
         )
-        .execute(&self.db_pool)
+        .execute(&self.bot.db_pool)
         .await;
 
         if let Err(err) = query_result {
@@ -105,6 +115,18 @@ impl CommandInfo for CreateFeedCommand {
         }
 
         println!("New status feed for {address_string}");
+
+        {
+            let bot = self.bot.clone();
+            let http = ctx.http.clone();
+            tokio::spawn(async move {
+                let services = bot.services.read().await;
+                let mut channel_feed_service = services.channel_feed.write().await;
+                channel_feed_service
+                    .spawn_guild_worker(http, server_id)
+                    .await;
+            });
+        }
 
         CommandResponse::Message(Box::new(move |message| {
             message.content(format!(

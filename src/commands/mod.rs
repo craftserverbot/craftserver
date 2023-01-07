@@ -1,13 +1,20 @@
+use std::{collections::HashMap, sync::Arc};
+
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named};
+use craftserver::{map_named, CommandOptions, Named};
 use serenity::{
-    builder::{CreateApplicationCommand, CreateInteractionResponseData},
+    builder::{
+        CreateApplicationCommand, CreateApplicationCommandOption, CreateInteractionResponseData,
+    },
     model::prelude::interaction::application_command::ApplicationCommandInteraction,
     prelude::Context,
 };
 
+use crate::Bot;
+
 pub mod activate_feeds;
 pub mod create_feed;
+pub mod services;
 pub mod testcommand;
 pub mod view;
 
@@ -23,16 +30,64 @@ pub enum CommandResponse<'a> {
     ),
 }
 
+pub enum CommandType {
+    Standard,
+    DebugOnly,
+    AdminOnly,
+}
+
 #[async_trait]
 pub trait CommandInfo: Sync + Send + Named {
+    fn new(bot: Arc<Bot>) -> Self
+    where
+        Self: Sized;
+
+    fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>>
+    where
+        Self: Sized,
+    {
+        Vec::new()
+    }
+
+    fn get_subcommands(bot: Arc<Bot>) -> HashMap<&'static str, Box<dyn Subcommand>>
+    where
+        Self: Sized,
+    {
+        map_named(Self::subcommands(bot))
+    }
+
+    fn command_type(&self) -> CommandType {
+        CommandType::Standard
+    }
+
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,
     ) -> &'a mut CreateApplicationCommand;
+
     async fn run<'a>(
         &self,
         ctx: &Context,
-        interaction: &ApplicationCommandInteraction,
+        interaction: &'a ApplicationCommandInteraction,
+        options: CommandOptions<'a>,
+    ) -> CommandResponse<'a>;
+}
+
+#[async_trait]
+pub trait Subcommand: Sync + Send + Named {
+    fn new(bot: Arc<Bot>) -> Self
+    where
+        Self: Sized;
+
+    fn register<'a>(
+        &self,
+        command: &'a mut CreateApplicationCommandOption,
+    ) -> &'a mut CreateApplicationCommandOption;
+
+    async fn run<'a>(
+        &self,
+        ctx: &Context,
+        interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> CommandResponse<'a>;
 }

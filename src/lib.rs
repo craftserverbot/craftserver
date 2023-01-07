@@ -1,7 +1,10 @@
-use serenity::model::prelude::interaction::application_command::CommandDataOption;
-use std::{collections::HashMap, time::Duration};
+use serenity::{
+    model::prelude::interaction::application_command::CommandDataOption, prelude::RwLock,
+};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 pub mod models;
+pub mod task_pool;
 
 pub type CommandOptions<'a> = HashMap<&'a str, &'a CommandDataOption>;
 
@@ -14,6 +17,7 @@ pub fn create_command_options(options: &[CommandDataOption]) -> CommandOptions {
 }
 
 pub const INVALID_REQUEST: &str = "failed: invalid request";
+pub const DEBUG_MODE_ONLY: &str = "failed: this command can only be run in debug mode";
 
 pub trait DurationExt {
     fn from_mins(mins: u64) -> Self;
@@ -34,6 +38,12 @@ pub trait Named {
 impl<T: Named + ?Sized> Named for Box<T> {
     fn get_name(&self) -> &'static str {
         (**self).get_name()
+    }
+}
+
+impl<T: Named + ?Sized> Named for Box<Arc<RwLock<T>>> {
+    fn get_name(&self) -> &'static str {
+        (**self).blocking_read().get_name()
     }
 }
 

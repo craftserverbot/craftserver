@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -16,6 +17,8 @@ use serenity::prelude::Context;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
 
+use crate::Bot;
+
 use super::{CommandInfo, CommandResponse};
 
 const NAME: &str = "view";
@@ -30,6 +33,10 @@ impl Named for ViewCommand {
 
 #[async_trait]
 impl CommandInfo for ViewCommand {
+    fn new(_bot: Arc<Bot>) -> Self {
+        Self
+    }
+
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,
@@ -49,7 +56,7 @@ impl CommandInfo for ViewCommand {
     async fn run<'a>(
         &self,
         _ctx: &Context,
-        _interaction: &ApplicationCommandInteraction,
+        _interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
         let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {

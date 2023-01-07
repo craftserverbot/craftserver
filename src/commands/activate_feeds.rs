@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use craftserver::{models::UpdateFeed, CommandOptions, Named, INVALID_REQUEST};
 use minecraft_slp::ping_or_timeout;
@@ -11,7 +13,7 @@ use serenity::{
 };
 use sqlx::{query, query_as, PgPool};
 
-use crate::commands::view::parse_address;
+use crate::{commands::view::parse_address, Bot};
 
 use super::{
     view::{create_server_info_builder, PING_TIMEOUT},
@@ -21,7 +23,7 @@ use super::{
 const NAME: &str = "activate-feeds";
 
 pub struct ActivateFeedsCommand {
-    pub db_pool: PgPool,
+    pub bot: Arc<Bot>,
 }
 
 impl Named for ActivateFeedsCommand {
@@ -32,6 +34,10 @@ impl Named for ActivateFeedsCommand {
 
 #[async_trait]
 impl CommandInfo for ActivateFeedsCommand {
+    fn new(bot: Arc<Bot>) -> Self {
+        Self { bot }
+    }
+
     fn register<'a>(
         &self,
         command: &'a mut CreateApplicationCommand,
@@ -45,7 +51,7 @@ impl CommandInfo for ActivateFeedsCommand {
     async fn run<'a>(
         &self,
         ctx: &Context,
-        interaction: &ApplicationCommandInteraction,
+        interaction: &'a ApplicationCommandInteraction,
         _options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
         let guild_id: i64 = interaction
@@ -55,7 +61,7 @@ impl CommandInfo for ActivateFeedsCommand {
             .try_into()
             .expect("id too big to store");
 
-        let db_pool = self.db_pool.clone();
+        let db_pool = self.bot.db_pool.clone();
         let http = ctx.http.clone();
         let interaction = interaction.clone();
 
