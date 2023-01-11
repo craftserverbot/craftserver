@@ -60,6 +60,15 @@ impl CommandInfo for CreateFeedCommand {
                     .channel_types(&[ChannelType::Text])
                     .required(true)
             })
+            .create_option(|option| {
+                option
+                    .name("refresh-time")
+                    .description("The minutes in between updates of the server status")
+                    .kind(CommandOptionType::Integer)
+                    .min_int_value(5)
+                    .max_int_value(i16::MAX)
+                    .required(false)
+            })
             .dm_permission(false)
     }
 
@@ -81,6 +90,13 @@ impl CommandInfo for CreateFeedCommand {
                 }))
         };
 
+        let refresh_time = options.get("refresh-time").and_then(|opt| {
+            opt.value
+                .as_ref()
+                .and_then(|value| value.as_i64())
+                .map(|value| i16::try_from(value).unwrap())
+        });
+
         let server_id: i64 = interaction
             .guild_id
             .expect("must be run in a server")
@@ -95,11 +111,12 @@ impl CommandInfo for CreateFeedCommand {
         let port: i32 = port.into();
 
         let query_result = query!(
-            "insert into update_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);",
+            "insert into update_feeds (ip, port, channel_id, guild_id, refresh_mins) values ($1, $2, $3, $4, $5);",
             address,
             port,
             channel_id,
-            server_id
+            server_id,
+            refresh_time
         )
         .execute(&self.bot.db_pool)
         .await;

@@ -25,10 +25,7 @@ use std::{
 use tokio::sync::{broadcast, mpsc::error::TryRecvError, RwLock};
 use tokio::time::{interval, interval_at, Interval};
 
-use super::Service;
-
-#[derive(Debug, Clone)]
-struct ShutdownSignal;
+use super::{Service, ShutdownSignal};
 
 pub struct ChannelFeedService {
     db_pool: PgPool,
@@ -36,7 +33,7 @@ pub struct ChannelFeedService {
     running: bool,
 }
 
-pub const NAME: &str = "channel-feed";
+pub const NAME: &str = "channel-feeds";
 
 impl Named for ChannelFeedService {
     fn get_name(&self) -> &'static str {
