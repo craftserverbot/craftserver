@@ -18,10 +18,11 @@ use crate::{
     Bot,
 };
 
-use self::standard_feed::FeedDeleteStandardFeedCommand;
+use self::{edit_feed::FeedDeleteEditFeedCommand, standard_feed::FeedDeleteStandardFeedCommand};
 
 use super::{CommandInfo, CommandResponse};
 
+mod edit_feed;
 mod standard_feed;
 
 const NAME: &str = "delete";
@@ -48,8 +49,8 @@ impl Subcommand for FeedDeleteCommand {
 
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
-            Box::new(FeedDeleteStandardFeedCommand::new(bot)),
-            // Box::new(ServicesStartCommand::new(bot)),
+            Box::new(FeedDeleteStandardFeedCommand::new(bot.clone())),
+            Box::new(FeedDeleteEditFeedCommand::new(bot)),
         ]
     }
 

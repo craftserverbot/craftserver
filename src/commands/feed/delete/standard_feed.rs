@@ -56,7 +56,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
             .create_sub_option(|option| {
                 option
                     .name("channel")
-                    .description("The channel to post status updates in")
+                    .description("The channel that this feed is posting to")
                     .kind(CommandOptionType::Channel)
                     .channel_types(&[ChannelType::Text])
                     .required(true)
@@ -120,11 +120,11 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                 CommandResponse::Message(Box::new(move |message| {
                     message.content(if query_result.rows_affected() == 0 {
                         format!(
-                        ":x: Couldn't find any status feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
+                        ":x: Couldn't find any standard-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
                         &address_string, channel_id
                     )
                     } else {format!(
-                        ":white_check_mark: Deleted a status feed for `{}` in <#{}>",
+                        ":wastebasket: Deleted a standard-style feed for `{}` in <#{}>",
                         &address_string, channel_id
                     ) })
                 }))
