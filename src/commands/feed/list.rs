@@ -118,7 +118,8 @@ impl Subcommand for FeedListCommand {
                                             feed.ip, feed.port, feed.channel_id
                                         )
                                     })
-                                    .collect()
+                                    .collect::<Vec<String>>()
+                                    .join("\n")
                             },
                             false,
                         )
@@ -128,7 +129,7 @@ impl Subcommand for FeedListCommand {
                                 "*This server does not have any edit feeds.*".to_string()
                             } else {
                                 feeds
-                                    .standard
+                                    .edit
                                     .iter()
                                     .map(|feed| {
                                         format!(
@@ -136,7 +137,8 @@ impl Subcommand for FeedListCommand {
                                             feed.ip, feed.port, feed.channel_id
                                         )
                                     })
-                                    .collect()
+                                    .collect::<Vec<String>>()
+                                    .join("\n")
                             },
                             false,
                         )
