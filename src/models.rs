@@ -7,7 +7,6 @@ pub struct UpdateFeed {
     pub port: i32,
     pub channel_id: i64,
     pub guild_id: i64,
-    pub refresh_mins: i16,
 }
 
 impl UpdateFeed {
@@ -38,7 +37,6 @@ pub struct EditFeed {
     pub port: i32,
     pub channel_id: i64,
     pub guild_id: i64,
-    pub refresh_mins: i16,
     pub message_id: Option<i64>,
 }
 
@@ -54,6 +52,26 @@ impl EditFeed {
         )
         .fetch_all(db_pool)
         .await
+    }
+    pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
+        query!("select distinct (guild_id) from message_status_feeds;")
+            .fetch_all(db_pool)
+            .await
+            .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
+    }
+}
+
+#[derive(Debug)]
+pub struct Guild {
+    pub id: i64,
+    pub feed_refresh_mins: i16,
+}
+
+impl Guild {
+    pub async fn all(db_pool: &PgPool) -> Result<Vec<Guild>, sqlx::Error> {
+        query_as!(Guild, "select * from guilds;")
+            .fetch_all(db_pool)
+            .await
     }
     pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
         query!("select distinct (guild_id) from message_status_feeds;")

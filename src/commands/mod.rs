@@ -13,7 +13,7 @@ use serenity::{
 use crate::Bot;
 
 pub mod activate_feeds;
-pub mod create_feed;
+pub mod feed;
 pub mod services;
 pub mod testcommand;
 pub mod view;
@@ -78,6 +78,20 @@ pub trait Subcommand: Sync + Send + Named {
     fn new(bot: Arc<Bot>) -> Self
     where
         Self: Sized;
+
+    fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>>
+    where
+        Self: Sized,
+    {
+        Vec::new()
+    }
+
+    fn get_subcommands(bot: Arc<Bot>) -> HashMap<&'static str, Box<dyn Subcommand>>
+    where
+        Self: Sized,
+    {
+        map_named(Self::subcommands(bot))
+    }
 
     fn register<'a>(
         &self,

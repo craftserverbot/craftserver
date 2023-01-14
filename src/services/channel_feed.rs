@@ -88,7 +88,7 @@ impl ChannelFeedService {
                 // println!("debug: created feed worker for server {guild}");
 
                 // TODO: implement me
-                let fast_updates = black_box(false);
+                let fast_updates = false;
 
                 const FAST_UPDATE_TIME: u64 = 1; // FIXME: should be longer at some point
                 const NORMAL_UPDATE_TIME: u64 = 20;

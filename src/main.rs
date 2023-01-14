@@ -7,7 +7,7 @@ use std::env;
 use std::sync::Arc;
 
 use commands::activate_feeds::ActivateFeedsCommand;
-use commands::create_feed::CreateFeedCommand;
+use commands::feed::FeedCommand;
 use commands::services::ServicesCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
@@ -22,6 +22,7 @@ use serenity::model::id::GuildId;
 use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
 use serenity::prelude::*;
 use services::channel_feed::ChannelFeedService;
+use services::edit_feed::EditFeedService;
 use services::Service;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Pool, Postgres};
@@ -41,6 +42,7 @@ pub struct Bot {
 pub struct Services {
     pub all: AllServices,
     pub channel_feed: Arc<RwLock<ChannelFeedService>>,
+    pub edit_feed: Arc<RwLock<EditFeedService>>,
 }
 
 struct Handler {
@@ -52,8 +54,8 @@ impl Handler {
         let services: Vec<Box<dyn CommandInfo>> = vec![
             Box::new(TestcommandCommand::new(bot.clone())),
             Box::new(ViewCommand::new(bot.clone())),
-            Box::new(CreateFeedCommand::new(bot.clone())),
             Box::new(ServicesCommand::new(bot.clone())),
+            Box::new(FeedCommand::new(bot.clone())),
             Box::new(ActivateFeedsCommand::new(bot)),
         ];
 
@@ -61,8 +63,10 @@ impl Handler {
     }
 
     fn create_all_services(services: &mut Services) {
-        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> =
-            vec![Box::new(services.channel_feed.clone())];
+        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> = vec![
+            Box::new(services.channel_feed.clone()),
+            Box::new(services.edit_feed.clone()),
+        ];
         let all_services = map_named(all_services);
         services.all = all_services;
     }
@@ -71,6 +75,7 @@ impl Handler {
         let mut services = Services {
             all: HashMap::new(),
             channel_feed: Arc::new(RwLock::new(ChannelFeedService::new(db_pool.clone()))),
+            edit_feed: Arc::new(RwLock::new(EditFeedService::new(db_pool.clone()))),
         };
 
         let services = tokio::task::spawn_blocking(move || {

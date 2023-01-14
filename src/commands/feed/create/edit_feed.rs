@@ -2,57 +2,62 @@ use std::{any::Any, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use minecraft_slp::ping_or_timeout;
 use serenity::{
-    builder::CreateApplicationCommand,
+    builder::{CreateApplicationCommand, CreateApplicationCommandOption},
     model::prelude::{
         command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction, ChannelType,
+        interaction::application_command::ApplicationCommandInteraction, ChannelId, ChannelType,
     },
     prelude::Context,
 };
 use sqlx::{query, PgPool};
 
 use crate::{
-    commands::view::parse_address,
+    commands::{
+        view::{create_server_info_builder, parse_address, PING_TIMEOUT},
+        Subcommand,
+    },
     services::channel_feed::{self, ChannelFeedService},
     Bot,
 };
 
 use super::{CommandInfo, CommandResponse};
 
-const NAME: &str = "create-feed";
+const NAME: &str = "edit-feed";
 
-pub struct CreateFeedCommand {
+pub struct FeedCreateEditFeedCommand {
     pub bot: Arc<Bot>,
 }
 
-impl Named for CreateFeedCommand {
+impl Named for FeedCreateEditFeedCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
 }
 
 #[async_trait]
-impl CommandInfo for CreateFeedCommand {
+impl Subcommand for FeedCreateEditFeedCommand {
     fn new(bot: Arc<Bot>) -> Self {
         Self { bot }
     }
 
     fn register<'a>(
         &self,
-        command: &'a mut CreateApplicationCommand,
-    ) -> &'a mut CreateApplicationCommand {
+        command: &'a mut CreateApplicationCommandOption,
+    ) -> &'a mut CreateApplicationCommandOption {
         command
             .name(NAME)
-            .description("Create a status feed in a channel to monitor a server")
-            .create_option(|option| {
+            .kind(CommandOptionType::SubCommand)
+            .description("Create an edit-style status feed in a channel to monitor a server")
+            .create_sub_option(|option| {
                 option
                     .name("address")
                     .description("The IP address of the server")
                     .kind(CommandOptionType::String)
                     .required(true)
             })
-            .create_option(|option| {
+            .create_sub_option(|option| {
                 option
                     .name("channel")
                     .description("The channel to post status updates in")
@@ -60,16 +65,6 @@ impl CommandInfo for CreateFeedCommand {
                     .channel_types(&[ChannelType::Text])
                     .required(true)
             })
-            .create_option(|option| {
-                option
-                    .name("refresh-time")
-                    .description("The minutes in between updates of the server status")
-                    .kind(CommandOptionType::Integer)
-                    .min_int_value(5)
-                    .max_int_value(i16::MAX)
-                    .required(false)
-            })
-            .dm_permission(false)
     }
 
     async fn run<'a>(
@@ -90,13 +85,6 @@ impl CommandInfo for CreateFeedCommand {
                 }))
         };
 
-        let refresh_time = options.get("refresh-time").and_then(|opt| {
-            opt.value
-                .as_ref()
-                .and_then(|value| value.as_i64())
-                .map(|value| i16::try_from(value).unwrap())
-        });
-
         let server_id: i64 = interaction
             .guild_id
             .expect("must be run in a server")
@@ -104,19 +92,41 @@ impl CommandInfo for CreateFeedCommand {
             .try_into()
             .expect("id too big to store");
 
-        let channel_id: i64 = channel_id.try_into().expect("id too big to store");
+        let channel_id_number: i64 = channel_id.try_into().expect("id too big to store");
+        let channel_id = ChannelId::from(channel_id);
 
         let (address, port) = parse_address(&address_string);
 
+        let ping = ping_or_timeout((address.clone(), port), PING_TIMEOUT).await;
+        let Ok(message) = channel_id
+            .send_message(&ctx.http, |mut message| {
+                let (image, embed) = create_server_info_builder(ping, address_string.clone());
+
+                if let Some(image) = image {
+                    message = message.add_file(image);
+                }
+
+                message.embed(embed)
+            })
+            .await else {
+                return CommandResponse::Message(Box::new(move |message| {
+                message.content(
+                    "Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again."
+                        .to_string(),
+                )
+            }));
+            };
+
         let port: i32 = port.into();
+        let message_id: i64 = message.id.0.try_into().expect("id too big to store");
 
         let query_result = query!(
-            "insert into update_feeds (ip, port, channel_id, guild_id, refresh_mins) values ($1, $2, $3, $4, $5);",
+            "insert into message_status_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);",
             address,
             port,
-            channel_id,
-            server_id,
-            refresh_time
+            channel_id_number,
+            message_id,
+            server_id
         )
         .execute(&self.bot.db_pool)
         .await;
@@ -131,7 +141,7 @@ impl CommandInfo for CreateFeedCommand {
             }));
         }
 
-        println!("New status feed for {address_string}");
+        println!("New edit feed for {address_string}");
 
         {
             let bot = self.bot.clone();
