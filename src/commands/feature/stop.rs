@@ -16,20 +16,20 @@ use crate::{
     Bot,
 };
 
-pub struct ServicesStartCommand {
+pub struct ServicesStopCommand {
     bot: Arc<Bot>,
 }
 
-const NAME: &str = "start";
+const NAME: &str = "stop";
 
-impl Named for ServicesStartCommand {
+impl Named for ServicesStopCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
 }
 
 #[async_trait]
-impl Subcommand for ServicesStartCommand {
+impl Subcommand for ServicesStopCommand {
     fn new(bot: Arc<Bot>) -> Self {
         Self { bot }
     }
@@ -40,12 +40,12 @@ impl Subcommand for ServicesStartCommand {
     ) -> &'a mut CreateApplicationCommandOption {
         command
             .name(NAME)
-            .description("Start a bot-wide service")
+            .description("Disable a feature of the bot for the whole server")
             .kind(CommandOptionType::SubCommand)
             .create_sub_option(|option| {
                 option
-                    .name("service")
-                    .description("The name of the service")
+                    .name("feature")
+                    .description("The name of the feature")
                     .kind(CommandOptionType::String)
                     .required(true)
             })
@@ -57,7 +57,7 @@ impl Subcommand for ServicesStartCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
-        let service = options.get("service").unwrap().value.as_ref().unwrap();
+        let service = options.get("feature").unwrap().value.as_ref().unwrap();
         let service_name = service.as_str().unwrap();
 
         let services = self.bot.services.read().await;
@@ -67,12 +67,12 @@ impl Subcommand for ServicesStartCommand {
             Some(service) => {
                 let mut service = service.write().await;
                 match service.stop().await {
-                    Ok(_) => format!("Successfully started the `{service_name}` service."),
-                    Err(err) => format!("Error while starting the `{service_name}` service: {err}"),
+                    Ok(_) => format!("Successfully disabled the `{service_name}` feature."),
+                    Err(err) => format!("Error while stopping the `{service_name}` service: {err}"),
                 }
             }
             None => format!(
-                "Could not find the service `{service_name}`. Valid services include: {}",
+                "Could not find the feature `{service_name}`. Valid features include: {}",
                 services.all.keys().copied().collect::<Vec<_>>().join(", ")
             ),
         };

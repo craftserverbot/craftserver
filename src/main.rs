@@ -7,8 +7,8 @@ use std::env;
 use std::sync::Arc;
 
 use commands::activate_feeds::ActivateFeedsCommand;
+use commands::feature::FeatureCommand;
 use commands::feed::FeedCommand;
-use commands::services::ServicesCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
@@ -54,7 +54,7 @@ impl Handler {
         let services: Vec<Box<dyn CommandInfo>> = vec![
             Box::new(TestcommandCommand::new(bot.clone())),
             Box::new(ViewCommand::new(bot.clone())),
-            Box::new(ServicesCommand::new(bot.clone())),
+            Box::new(FeatureCommand::new(bot.clone())),
             Box::new(FeedCommand::new(bot.clone())),
             Box::new(ActivateFeedsCommand::new(bot)),
         ];

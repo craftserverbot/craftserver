@@ -1,4 +1,8 @@
+use std::str::FromStr;
+
 use sqlx::{query, query_as, PgPool};
+
+use crate::GuildFeature;
 
 #[derive(Debug)]
 pub struct UpdateFeed {
@@ -65,6 +69,7 @@ impl EditFeed {
 pub struct Guild {
     pub id: i64,
     pub feed_refresh_mins: i16,
+    pub disabled_features: Vec<String>,
 }
 
 impl Guild {
@@ -78,5 +83,14 @@ impl Guild {
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
+    }
+    pub fn get_disabled_features(&self) -> Vec<GuildFeature> {
+        self.disabled_features
+            .iter()
+            .map(|feature| GuildFeature::from_str(feature).expect("invalid feature in database"))
+            .collect()
+    }
+    pub fn set_disabled_features(&mut self, features: &[GuildFeature]) {
+        self.disabled_features = features.iter().map(ToString::to_string).collect();
     }
 }

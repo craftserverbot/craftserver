@@ -13,8 +13,8 @@ use serenity::{
 use crate::Bot;
 
 pub mod activate_feeds;
+pub mod feature;
 pub mod feed;
-pub mod services;
 pub mod testcommand;
 pub mod view;
 

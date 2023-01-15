@@ -16,26 +16,26 @@ use std::{collections::HashMap, env, str::FromStr, sync::Arc};
 mod start;
 mod stop;
 
-pub struct ServicesCommand {
+pub struct FeatureCommand {
     pub bot: Arc<Bot>,
     pub subcommands: HashMap<&'static str, Box<dyn Subcommand>>,
 }
 
-const NAME: &str = "services";
+const NAME: &str = "feature";
 
-impl Named for ServicesCommand {
+impl Named for FeatureCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
 }
 
 #[async_trait]
-impl CommandInfo for ServicesCommand {
+impl CommandInfo for FeatureCommand {
     fn new(bot: Arc<Bot>) -> Self
     where
         Self: Sized,
     {
-        ServicesCommand {
+        FeatureCommand {
             subcommands: Self::get_subcommands(bot.clone()),
             bot,
         }
@@ -48,15 +48,13 @@ impl CommandInfo for ServicesCommand {
         ]
     }
 
-    fn command_type(&self) -> CommandType {
-        CommandType::AdminOnly
-    }
-
     fn register<'a>(
         &self,
         mut command: &'a mut serenity::builder::CreateApplicationCommand,
     ) -> &'a mut serenity::builder::CreateApplicationCommand {
-        command.name(NAME).description("Manage bot services");
+        command
+            .name(NAME)
+            .description("Manage different features of the bot for the whole server");
 
         for subcommand in self.subcommands.values() {
             command = command.create_option(|option| subcommand.register(option));
