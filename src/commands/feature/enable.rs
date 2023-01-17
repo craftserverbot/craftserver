@@ -74,8 +74,9 @@ impl Subcommand for FeatureEnableCommand {
             .unwrap();
 
             format!(
-                ":green_circle: Enabled {} for your server",
-                feature.get_message().unwrap()
+                ":green_square: → Enabled **{}** for your server (`{}`)",
+                feature.get_message().unwrap(),
+                feature_name
             )
         } else {
             format!(

@@ -74,8 +74,9 @@ impl Subcommand for FeatureDisableCommand {
             .unwrap();
 
             format!(
-                ":yellow_circle: Disabled {} for your server",
-                feature.get_message().unwrap()
+                ":yellow_square: → Disabled **{}** for your server (`{}`)",
+                feature.get_message().unwrap(),
+                feature_name
             )
         } else {
             format!(
