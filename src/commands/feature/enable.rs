@@ -18,20 +18,20 @@ use crate::{
     Bot,
 };
 
-pub struct ServicesStartCommand {
+pub struct FeatureEnableCommand {
     bot: Arc<Bot>,
 }
 
-const NAME: &str = "start";
+const NAME: &str = "enable";
 
-impl Named for ServicesStartCommand {
+impl Named for FeatureEnableCommand {
     fn get_name(&self) -> &'static str {
         NAME
     }
 }
 
 #[async_trait]
-impl Subcommand for ServicesStartCommand {
+impl Subcommand for FeatureEnableCommand {
     fn new(bot: Arc<Bot>) -> Self {
         Self { bot }
     }
@@ -42,7 +42,7 @@ impl Subcommand for ServicesStartCommand {
     ) -> &'a mut CreateApplicationCommandOption {
         command
             .name(NAME)
-            .description("Enable a feature of the bot for the whole server")
+            .description("Advanced: Enable a feature of the bot for the whole server")
             .kind(CommandOptionType::SubCommand)
             .create_sub_option(|option| {
                 option
@@ -65,7 +65,7 @@ impl Subcommand for ServicesStartCommand {
 
         let response = if let Ok(feature) = GuildFeature::from_str(feature_name) {
             query!(
-                "delete from guild_disabled_features where guild_id = $1 and name = $2",
+                "delete from guild_disabled_features where guild_id = $1 and name = $2;",
                 guild_id,
                 feature_name
             )
@@ -74,26 +74,15 @@ impl Subcommand for ServicesStartCommand {
             .unwrap();
 
             format!(
-                ":white_check_mark: Enabled {} for your server",
+                ":green_circle: Enabled {} for your server",
                 feature.get_message().unwrap()
-            );
+            )
         } else {
+            format!(
+                ":x: Couldn't find any feature named `{feature_name}`. Use the `/feature list` command for more information"
+            )
         };
 
-        // let response = match service {
-        //     Some(service) => {
-        //         let mut service = service.write().await;
-        //         match service.stop().await {
-        //             Ok(_) => format!("Successfully started the `{service_name}` feature."),
-        //             Err(err) => format!("Error while starting the `{service_name}` feature: {err}"),
-        //         }
-        //     }
-        //     None => format!(
-        //         "Could not find the feature `{service_name}`. Valid features include: {}",
-        //         services.all.keys().copied().collect::<Vec<_>>().join(", ")
-        //     ),
-        // };
-
-        CommandResponse::Message(Box::new(|message| message.content("done")))
+        CommandResponse::Message(Box::new(|message| message.content(response)))
     }
 }

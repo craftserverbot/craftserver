@@ -1,4 +1,6 @@
-use self::{start::ServicesStartCommand, stop::ServicesStopCommand};
+use self::{
+    disable::FeatureDisableCommand, enable::FeatureEnableCommand, list::FeatureListCommand,
+};
 
 use super::{CommandInfo, CommandResponse, CommandType, Subcommand};
 use crate::Bot;
@@ -6,15 +8,20 @@ use async_trait::async_trait;
 use craftserver::{create_command_options, CommandOptions, Named, DEBUG_MODE_ONLY};
 use lazy_static::lazy_static;
 use serenity::{
-    model::prelude::{
-        command::CommandOptionType, interaction::application_command::ApplicationCommandInteraction,
+    model::{
+        prelude::{
+            command::CommandOptionType,
+            interaction::application_command::ApplicationCommandInteraction,
+        },
+        Permissions,
     },
     prelude::Context,
 };
 use std::{collections::HashMap, env, str::FromStr, sync::Arc};
 
-mod start;
-mod stop;
+mod disable;
+mod enable;
+mod list;
 
 pub struct FeatureCommand {
     pub bot: Arc<Bot>,
@@ -43,8 +50,9 @@ impl CommandInfo for FeatureCommand {
 
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
-            Box::new(ServicesStopCommand::new(bot.clone())),
-            Box::new(ServicesStartCommand::new(bot)),
+            Box::new(FeatureDisableCommand::new(bot.clone())),
+            Box::new(FeatureListCommand::new(bot.clone())),
+            Box::new(FeatureEnableCommand::new(bot)),
         ]
     }
 
@@ -54,7 +62,8 @@ impl CommandInfo for FeatureCommand {
     ) -> &'a mut serenity::builder::CreateApplicationCommand {
         command
             .name(NAME)
-            .description("Manage different features of the bot for the whole server");
+            .description("Advanced: Manage different features of the bot for the whole server")
+            .default_member_permissions(Permissions::MANAGE_CHANNELS);
 
         for subcommand in self.subcommands.values() {
             command = command.create_option(|option| subcommand.register(option));

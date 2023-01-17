@@ -84,25 +84,29 @@ impl Guild {
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
     }
     pub async fn get_disabled_features(&self, db_pool: &PgPool) -> Vec<GuildFeature> {
-        query!(
-            "select name from guild_disabled_features where guild_id = $1",
-            self.id
-        )
-        .fetch_all(db_pool)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|feature| {
-            let parsed = feature.name.parse().ok();
-            if parsed.is_none() {
-                eprintln!(
-                    "Guild {} has invalid disabled feature {}",
-                    self.id, feature.name
-                );
-            }
-            parsed
-        })
-        .flatten()
-        .collect()
+        get_guild_disabled_features(db_pool, self.id).await
     }
+}
+
+pub async fn get_guild_disabled_features(db_pool: &PgPool, guild_id: i64) -> Vec<GuildFeature> {
+    query!(
+        "select name from guild_disabled_features where guild_id = $1",
+        guild_id
+    )
+    .fetch_all(db_pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|feature| {
+        let parsed = feature.name.parse().ok();
+        if parsed.is_none() {
+            eprintln!(
+                "Guild {} has invalid disabled feature {}",
+                guild_id, feature.name
+            );
+        }
+        parsed
+    })
+    .flatten()
+    .collect()
 }

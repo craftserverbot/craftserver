@@ -4,9 +4,12 @@ use async_trait::async_trait;
 use craftserver::{create_command_options, CommandOptions, Named, INVALID_REQUEST};
 use serenity::{
     builder::CreateApplicationCommand,
-    model::prelude::{
-        command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction, ChannelType,
+    model::{
+        prelude::{
+            command::CommandOptionType,
+            interaction::application_command::ApplicationCommandInteraction, ChannelType,
+        },
+        Permissions,
     },
     prelude::Context,
 };
@@ -59,7 +62,8 @@ impl CommandInfo for FeedCommand {
         command
             .name(NAME)
             .description("Create/delete/edit status feeds in your server for automatic updates")
-            .dm_permission(false);
+            .dm_permission(false)
+            .default_member_permissions(Permissions::MANAGE_CHANNELS);
 
         for subcommand in self.subcommands.values() {
             command.create_option(|option| subcommand.register(option));

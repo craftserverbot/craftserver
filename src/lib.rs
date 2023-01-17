@@ -2,7 +2,7 @@ use serenity::{
     model::prelude::interaction::application_command::CommandDataOption, prelude::RwLock,
 };
 use std::{collections::HashMap, sync::Arc, time::Duration};
-use strum_macros::{Display, EnumMessage, EnumString};
+use strum_macros::{Display, EnumIter, EnumMessage, EnumString};
 
 pub mod models;
 pub mod task_pool;
@@ -59,7 +59,7 @@ where
     named_value_map
 }
 
-#[derive(Display, EnumString, PartialEq, Eq, EnumMessage)]
+#[derive(Display, EnumString, PartialEq, Eq, EnumMessage, EnumIter)]
 #[strum(serialize_all = "kebab-case")]
 pub enum GuildFeature {
     #[strum(message = "standard-style feeds")]
