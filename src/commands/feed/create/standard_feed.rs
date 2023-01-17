@@ -14,7 +14,6 @@ use sqlx::{query, PgPool};
 
 use crate::{
     commands::{view::parse_address, Subcommand},
-    services::channel_feed::{self, ChannelFeedService},
     Bot,
 };
 
@@ -121,7 +120,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
             let http = ctx.http.clone();
             tokio::spawn(async move {
                 let services = bot.services.read().await;
-                let mut channel_feed_service = services.channel_feed.write().await;
+                let mut channel_feed_service = services.status_feed.write().await;
                 channel_feed_service
                     .spawn_guild_worker(http, server_id)
                     .await;
@@ -130,7 +129,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
 
         CommandResponse::Message(Box::new(move |message| {
             message.content(format!(
-                ":white_check_mark: Created a status feed for `{}` in <#{}>",
+                ":white_check_mark: Created a standard-style status feed for `{}` in <#{}>",
                 &address_string, channel_id
             ))
         }))

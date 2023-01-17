@@ -5,9 +5,7 @@ use craftserver::Named;
 use serenity::{model::prelude::GuildId, prelude::Context};
 use strum_macros::{Display, EnumString};
 
-pub mod channel_feed;
-pub mod edit_feed;
-mod feeds;
+pub mod feeds;
 
 #[derive(Debug, Clone)]
 pub struct ShutdownSignal;

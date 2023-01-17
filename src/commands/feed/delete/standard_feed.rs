@@ -14,7 +14,6 @@ use sqlx::{query, PgPool};
 
 use crate::{
     commands::{view::parse_address, Subcommand},
-    services::channel_feed::{self, ChannelFeedService},
     Bot,
 };
 

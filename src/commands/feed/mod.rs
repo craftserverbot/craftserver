@@ -12,11 +12,7 @@ use serenity::{
 };
 use sqlx::{query, PgPool};
 
-use crate::{
-    commands::view::parse_address,
-    services::channel_feed::{self, ChannelFeedService},
-    Bot,
-};
+use crate::{commands::view::parse_address, Bot};
 
 use self::{create::FeedCreateCommand, delete::FeedDeleteCommand, list::FeedListCommand};
 

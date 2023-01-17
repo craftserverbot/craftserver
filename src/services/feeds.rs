@@ -4,7 +4,7 @@ use crate::{
     Bot,
 };
 use async_trait::async_trait;
-use craftserver::models::Guild;
+use craftserver::models::{EditFeed, Guild};
 use craftserver::{
     models::UpdateFeed,
     task_pool::{NamedTaskPool, NamedTaskPoolError},
@@ -12,8 +12,9 @@ use craftserver::{
 };
 use minecraft_slp::ping_or_timeout;
 use serenity::{
+    builder::CreateEmbed,
     http::Http,
-    model::prelude::{ChannelId, GuildId},
+    model::prelude::{AttachmentType, ChannelId, GuildId},
     prelude::Context,
 };
 use sqlx::{query_as, PgPool};
@@ -37,7 +38,7 @@ pub struct FeedsService {
     running: bool,
 }
 
-pub const NAME: &str = "channel-feeds";
+pub const NAME: &str = "status-feeds";
 
 impl Named for FeedsService {
     fn get_name(&self) -> &'static str {
@@ -113,43 +114,16 @@ impl FeedsService {
                         _ => break,
                     }
 
-                    let feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
-
-                    match feeds {
+                    let standard_feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
+                    match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
-                                // println!("debug: activating feed for {}", &feed.ip);
-                                let channel_id: u64 = feed
-                                    .channel_id
-                                    .try_into()
-                                    .expect("invalid db data, negative channel id");
-                                let channel_id: ChannelId = channel_id.into();
-
-                                let ping = ping_or_timeout(
-                                    (
-                                        feed.ip.clone(),
-                                        feed.port
-                                            .try_into()
-                                            .expect("invalid db data, port value too big"),
-                                    ),
-                                    PING_TIMEOUT,
-                                )
-                                .await;
-
+                                let (channel_id, image, embed) = build_feed_message(feed.channel_id, feed.ip, feed.port).await;
                                 if let Err(err) = channel_id
                                     .send_message(&http, |mut message| {
-                                        let (image, embed) = create_server_info_builder(
-                                            ping,
-                                            match feed.port {
-                                                25565 => feed.ip,
-                                                _ => format!("{}:{}", feed.ip, feed.port),
-                                            },
-                                        );
-
                                         if let Some(image) = image {
                                             message = message.add_file(image);
                                         }
-
                                         message.embed(embed)
                                     })
                                     .await
@@ -159,7 +133,36 @@ impl FeedsService {
                             }
                         }
                         Err(err) => {
-                            eprintln!("Failed to load channel feeds for server {guild}: {err}");
+                            eprintln!("Failed to load standard feeds for server {guild}: {err}");
+                        }
+                    };
+
+                    let edit_feeds = EditFeed::all_from_guild(&db_pool, guild).await;
+                    match edit_feeds {
+                        Ok(feeds) => {
+                            for feed in feeds {
+                                let Some(message_id) = feed.message_id else {
+                                    continue;
+                                };
+                                let message_id: u64 = message_id.try_into().expect("invalid message id in database");
+
+                                let (channel_id, image, embed) = build_feed_message(feed.channel_id, feed.ip, feed.port).await;
+                                if let Err(err) = channel_id
+                                    .edit_message(&http, message_id, |mut message| {
+                                        if let Some(image) = image {
+                                            message.0.remove("attachments");
+                                            message = message.attachment(image);
+                                        }
+                                        message.embed(embed)
+                                    })
+                                    .await
+                                {
+                                    eprintln!("failed to edit status feed message: {err}");
+                                }
+                            }
+                        }
+                        Err(err) => {
+                            eprintln!("Failed to load edit feeds for server {guild}: {err}");
                         }
                     };
                 }
@@ -180,11 +183,37 @@ impl FeedsService {
     }
 }
 
-fn next_tick(start_time: Instant, tick_duration: Duration) -> Instant {
-    let mut next_tick_instant = start_time;
-    let now = Instant::now();
-    while next_tick_instant < now {
-        next_tick_instant += tick_duration;
-    }
-    next_tick_instant
+async fn build_feed_message(
+    channel_id: i64,
+    ip: String,
+    port: i32,
+) -> (
+    serenity::model::id::ChannelId,
+    Option<AttachmentType<'static>>,
+    Box<dyn for<'b> FnOnce(&'b mut CreateEmbed) -> &'b mut CreateEmbed + std::marker::Send>,
+) {
+    let channel_id: u64 = channel_id
+        .try_into()
+        .expect("invalid db data, negative channel id");
+    let channel_id: ChannelId = channel_id.into();
+
+    let ping = ping_or_timeout(
+        (
+            ip.clone(),
+            port.try_into()
+                .expect("invalid db data, port value too big"),
+        ),
+        PING_TIMEOUT,
+    )
+    .await;
+
+    let (image, embed) = create_server_info_builder(
+        ping,
+        match port {
+            25565 => ip,
+            _ => format!("{}:{}", ip, port),
+        },
+    );
+
+    (channel_id, image, embed)
 }

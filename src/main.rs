@@ -21,8 +21,7 @@ use serenity::model::gateway::Ready;
 use serenity::model::id::GuildId;
 use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
 use serenity::prelude::*;
-use services::channel_feed::ChannelFeedService;
-use services::edit_feed::EditFeedService;
+use services::feeds::FeedsService;
 use services::Service;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Pool, Postgres};
@@ -41,8 +40,7 @@ pub struct Bot {
 
 pub struct Services {
     pub all: AllServices,
-    pub channel_feed: Arc<RwLock<ChannelFeedService>>,
-    pub edit_feed: Arc<RwLock<EditFeedService>>,
+    pub status_feed: Arc<RwLock<FeedsService>>,
 }
 
 struct Handler {
@@ -63,10 +61,8 @@ impl Handler {
     }
 
     fn create_all_services(services: &mut Services) {
-        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> = vec![
-            Box::new(services.channel_feed.clone()),
-            Box::new(services.edit_feed.clone()),
-        ];
+        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> =
+            vec![Box::new(services.status_feed.clone())];
         let all_services = map_named(all_services);
         services.all = all_services;
     }
@@ -74,8 +70,7 @@ impl Handler {
     pub async fn new(db_pool: Pool<Postgres>) -> Self {
         let mut services = Services {
             all: HashMap::new(),
-            channel_feed: Arc::new(RwLock::new(ChannelFeedService::new(db_pool.clone()))),
-            edit_feed: Arc::new(RwLock::new(EditFeedService::new(db_pool.clone()))),
+            status_feed: Arc::new(RwLock::new(FeedsService::new(db_pool.clone()))),
         };
 
         let services = tokio::task::spawn_blocking(move || {
