@@ -67,27 +67,8 @@ impl CommandInfo for FeatureCommand {
         &self,
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
-        options: CommandOptions<'a>,
+        _options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
-        lazy_static! {
-            static ref DEBUG_USERS: Option<Vec<u64>> =
-                env::var("DEBUG_USERS").ok().map(|value| value
-                    .split(',')
-                    .map(|id| id
-                        .parse()
-                        .unwrap_or_else(|_| panic!("invalid debug_user id: `{id}`")))
-                    .collect());
-        }
-
-        if env::var("DEBUG").is_err()
-            || !DEBUG_USERS
-                .as_ref()
-                .map(|users| users.contains(&interaction.user.id.0))
-                .unwrap_or(true)
-        {
-            return CommandResponse::Message(Box::new(|message| message.content(DEBUG_MODE_ONLY)));
-        }
-
         let subcommand_data = &interaction.data.options[0];
         let subcommand = self
             .subcommands

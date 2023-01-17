@@ -59,7 +59,7 @@ where
     named_value_map
 }
 
-#[derive(Display, EnumString)]
+#[derive(Display, EnumString, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 pub enum GuildFeature {
     StandardFeeds,

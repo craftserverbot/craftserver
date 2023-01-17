@@ -69,7 +69,6 @@ impl EditFeed {
 pub struct Guild {
     pub id: i64,
     pub feed_refresh_mins: i16,
-    pub disabled_features: Vec<String>,
 }
 
 impl Guild {
@@ -84,13 +83,26 @@ impl Guild {
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
     }
-    pub fn get_disabled_features(&self) -> Vec<GuildFeature> {
-        self.disabled_features
-            .iter()
-            .map(|feature| GuildFeature::from_str(feature).expect("invalid feature in database"))
-            .collect()
-    }
-    pub fn set_disabled_features(&mut self, features: &[GuildFeature]) {
-        self.disabled_features = features.iter().map(ToString::to_string).collect();
+    pub async fn get_disabled_features(&self, db_pool: &PgPool) -> Vec<GuildFeature> {
+        query!(
+            "select name from guild_disabled_features where guild_id = $1",
+            self.id
+        )
+        .fetch_all(db_pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|feature| {
+            let parsed = feature.name.parse().ok();
+            if parsed.is_none() {
+                eprintln!(
+                    "Guild {} has invalid disabled feature {}",
+                    self.id, feature.name
+                );
+            }
+            parsed
+        })
+        .flatten()
+        .collect()
     }
 }

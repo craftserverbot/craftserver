@@ -9,6 +9,7 @@ use serenity::{
     },
     prelude::Context,
 };
+use sqlx::query;
 
 use crate::{
     commands::{CommandResponse, Subcommand},
@@ -59,24 +60,31 @@ impl Subcommand for ServicesStartCommand {
     ) -> CommandResponse<'a> {
         let service = options.get("feature").unwrap().value.as_ref().unwrap();
         let service_name = service.as_str().unwrap();
+        let guild_id: i64 = interaction.guild_id.unwrap().0.try_into().unwrap();
 
-        let services = self.bot.services.read().await;
-        let service = services.all.get(service_name);
+        query!(
+            "delete from guild_disabled_features where guild_id = $1 and name = $2",
+            guild_id,
+            service_name
+        )
+        .execute(&self.bot.db_pool)
+        .await
+        .unwrap();
 
-        let response = match service {
-            Some(service) => {
-                let mut service = service.write().await;
-                match service.stop().await {
-                    Ok(_) => format!("Successfully started the `{service_name}` feature."),
-                    Err(err) => format!("Error while starting the `{service_name}` feature: {err}"),
-                }
-            }
-            None => format!(
-                "Could not find the feature `{service_name}`. Valid features include: {}",
-                services.all.keys().copied().collect::<Vec<_>>().join(", ")
-            ),
-        };
+        // let response = match service {
+        //     Some(service) => {
+        //         let mut service = service.write().await;
+        //         match service.stop().await {
+        //             Ok(_) => format!("Successfully started the `{service_name}` feature."),
+        //             Err(err) => format!("Error while starting the `{service_name}` feature: {err}"),
+        //         }
+        //     }
+        //     None => format!(
+        //         "Could not find the feature `{service_name}`. Valid features include: {}",
+        //         services.all.keys().copied().collect::<Vec<_>>().join(", ")
+        //     ),
+        // };
 
-        CommandResponse::Message(Box::new(|message| message.content(response)))
+        CommandResponse::Message(Box::new(|message| message.content("done")))
     }
 }

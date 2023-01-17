@@ -4,11 +4,14 @@ use crate::{
     Bot,
 };
 use async_trait::async_trait;
-use craftserver::models::{EditFeed, Guild};
 use craftserver::{
     models::UpdateFeed,
     task_pool::{NamedTaskPool, NamedTaskPoolError},
     DurationExt, Named,
+};
+use craftserver::{
+    models::{EditFeed, Guild},
+    GuildFeature,
 };
 use minecraft_slp::ping_or_timeout;
 use serenity::{
@@ -114,7 +117,10 @@ impl FeedsService {
                         _ => break,
                     }
 
-                    let standard_feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
+                    let disabled_features: Vec<GuildFeature> = guild_info.get_disabled_features(&db_pool).await;
+
+                    if !disabled_features.contains(&GuildFeature::StandardFeeds) {
+                        let standard_feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
                     match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
@@ -136,8 +142,10 @@ impl FeedsService {
                             eprintln!("Failed to load standard feeds for server {guild}: {err}");
                         }
                     };
+                    }
 
-                    let edit_feeds = EditFeed::all_from_guild(&db_pool, guild).await;
+                    if !disabled_features.contains(&GuildFeature::EditFeeds) {
+                        let edit_feeds = EditFeed::all_from_guild(&db_pool, guild).await;
                     match edit_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
@@ -165,6 +173,7 @@ impl FeedsService {
                             eprintln!("Failed to load edit feeds for server {guild}: {err}");
                         }
                     };
+                    }
                 }
             })
             .await
