@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named};
+use craftserver::{CommandOptions, GuildFeature, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -10,6 +10,7 @@ use serenity::{
     prelude::Context,
 };
 use sqlx::query;
+use strum::EnumMessage;
 
 use crate::{
     commands::{CommandResponse, Subcommand},
@@ -58,18 +59,26 @@ impl Subcommand for ServicesStartCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> CommandResponse<'a> {
-        let service = options.get("feature").unwrap().value.as_ref().unwrap();
-        let service_name = service.as_str().unwrap();
+        let feature_opt = options.get("feature").unwrap().value.as_ref().unwrap();
+        let feature_name = feature_opt.as_str().unwrap();
         let guild_id: i64 = interaction.guild_id.unwrap().0.try_into().unwrap();
 
-        query!(
-            "delete from guild_disabled_features where guild_id = $1 and name = $2",
-            guild_id,
-            service_name
-        )
-        .execute(&self.bot.db_pool)
-        .await
-        .unwrap();
+        let response = if let Ok(feature) = GuildFeature::from_str(feature_name) {
+            query!(
+                "delete from guild_disabled_features where guild_id = $1 and name = $2",
+                guild_id,
+                feature_name
+            )
+            .execute(&self.bot.db_pool)
+            .await
+            .unwrap();
+
+            format!(
+                ":white_check_mark: Enabled {} for your server",
+                feature.get_message().unwrap()
+            );
+        } else {
+        };
 
         // let response = match service {
         //     Some(service) => {
