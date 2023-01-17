@@ -17,12 +17,16 @@ use sqlx::{query, PgPool};
 
 use crate::{commands::view::parse_address, Bot};
 
-use self::{create::FeedCreateCommand, delete::FeedDeleteCommand, list::FeedListCommand};
+use self::{
+    create::FeedCreateCommand, delete::FeedDeleteCommand, delete_all::FeedDeleteAllCommand,
+    list::FeedListCommand,
+};
 
 use super::{CommandInfo, CommandResponse, Subcommand};
 
 mod create;
 mod delete;
+mod delete_all;
 mod list;
 
 const NAME: &str = "feed";
@@ -51,6 +55,7 @@ impl CommandInfo for FeedCommand {
         vec![
             Box::new(FeedCreateCommand::new(bot.clone())),
             Box::new(FeedDeleteCommand::new(bot.clone())),
+            Box::new(FeedDeleteAllCommand::new(bot.clone())),
             Box::new(FeedListCommand::new(bot)),
         ]
     }
