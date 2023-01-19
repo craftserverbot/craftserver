@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{models::UpdateFeed, CommandOptions, Named, INVALID_REQUEST};
-use minecraft_slp::ping_or_timeout;
+use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateApplicationCommand,
     model::prelude::{

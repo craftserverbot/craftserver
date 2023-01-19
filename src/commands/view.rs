@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use lazy_static::lazy_static;
-use minecraft_slp::{ping_or_timeout, PingError, ServerPingInfo};
 use regex::{Regex, RegexBuilder};
 use serenity::builder::{CreateEmbed, CreateInteractionResponseData, CreateMessage};
 use serenity::model::prelude::command::CommandOptionType;
@@ -144,7 +144,7 @@ pub fn create_server_info_builder<'a>(
                 }),
             )
         }
-        Err(PingError::Parse(err)) => (
+        Err(PingError::Parse { source, .. }) => (
             None,
             Box::new(move |mut embed| {
                 embed = embed
@@ -159,11 +159,7 @@ pub fn create_server_info_builder<'a>(
                     .thumbnail(PACK_PNG_URL);
 
                 if std::env::var("DEBUG").is_ok() {
-                    embed = embed.field(
-                        "Debug Details",
-                        format!("{err} (`{}`)", format!("{:?}", err).replace('`', "'")),
-                        false,
-                    );
+                    embed = embed.field("Debug Details", format!("{source}"), false);
                 }
 
                 embed

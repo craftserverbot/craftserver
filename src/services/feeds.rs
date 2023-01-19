@@ -13,7 +13,7 @@ use craftserver::{
     models::{EditFeed, Guild},
     GuildFeature,
 };
-use minecraft_slp::ping_or_timeout;
+use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateEmbed,
     http::Http,
