@@ -1,8 +1,3 @@
-use std::borrow::Cow;
-use std::collections::HashMap;
-use std::sync::Arc;
-use std::time::Duration;
-
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
@@ -13,9 +8,18 @@ use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::{
     ApplicationCommandInteraction, CommandDataOption,
 };
+use serenity::model::prelude::InteractionResponseType;
 use serenity::prelude::Context;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::select;
+use tokio::sync::Mutex;
+use tokio::time::sleep;
 
 use crate::Bot;
 
@@ -55,32 +59,85 @@ impl CommandInfo for ViewCommand {
 
     async fn run<'a>(
         &self,
-        _ctx: &Context,
-        _interaction: &'a ApplicationCommandInteraction,
+        ctx: &Context,
+        interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
-            return CommandResponse::Message(Box::new(|message| {
+            return Some(CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
-                }))
+                })))
         };
 
-        let (address, port) = parse_address(&address_string);
+        #[derive(PartialEq, Eq)]
+        enum ResponseState {
+            None,
+            Deferred,
+            Responded,
+        }
 
-        let ping = ping_or_timeout((address, port), PING_TIMEOUT).await;
-        CommandResponse::Message(Box::new(|mut message| {
-            let (image, embed) = create_server_info_builder(ping, address_string);
+        let response_state = Arc::new(Mutex::new(ResponseState::None));
 
-            if let Some(image) = image {
-                message = message.add_file(image);
+        {
+            let http = ctx.http.clone();
+            let interaction = interaction.clone();
+            let response_state = response_state.clone();
+            tokio::spawn(async move {
+                let (address, port) = parse_address(&address_string);
+                let ping = ping_or_timeout((address, port), PING_TIMEOUT).await;
+
+                let mut response_state = response_state.lock().await;
+                let should_follow_up = *response_state == ResponseState::Deferred;
+                *response_state = ResponseState::Responded;
+                drop(response_state);
+
+                let (image, embed) = create_server_info_builder(ping, address_string);
+
+                if should_follow_up {
+                    interaction
+                        .create_followup_message(http, |mut message| {
+                            if let Some(image) = image {
+                                message = message.add_file(image);
+                            }
+
+                            message.embed(embed)
+                        })
+                        .await
+                        .expect("failed to follow up view command");
+                } else {
+                    interaction
+                        .create_interaction_response(http, |response| {
+                            response
+                                .kind(InteractionResponseType::ChannelMessageWithSource)
+                                .interaction_response_data(|mut message| {
+                                    if let Some(image) = image {
+                                        message = message.add_file(image);
+                                    }
+
+                                    message.embed(embed)
+                                })
+                        })
+                        .await
+                        .expect("failed to respond to view command");
+                }
+            });
+        }
+
+        sleep(Duration::from_secs(2)).await;
+
+        {
+            let mut response_state = response_state.lock().await;
+            if *response_state == ResponseState::None {
+                *response_state = ResponseState::Deferred;
+                Some(CommandResponse::Defer)
+            } else {
+                None
             }
-
-            message.embed(embed)
-        }))
+        }
     }
 }
 
-pub const PING_TIMEOUT: Duration = Duration::from_secs(2);
+pub const PING_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub fn create_server_info_builder<'a>(
     ping: Result<(ServerPingInfo, Duration), PingError>,
@@ -168,7 +225,7 @@ pub fn create_server_info_builder<'a>(
         Err(_) => (
             None,
             Box::new(move |embed| {
-                embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Check if the server is online.\n2. Older versions of the game (pre-1.7) may be incompatible.\n3. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL)
+                embed.title(address_string).color(Color::DARK_RED).field("Status", ":red_circle: Offline", false).field("Troubleshooting", "1. Double check the server address. Even small differences (e.g. `minecraft.net` vs `play.minecraft.net`) will cause issues.\n2. If you own this server, make sure it's online.\n3. Older versions of the game (pre-1.7) may be incompatible.\n4. If you're sure everything's correct, send doinkythederp a DM.", false).thumbnail(PACK_PNG_URL)
             }),
         ),
     }

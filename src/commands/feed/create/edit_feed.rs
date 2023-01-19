@@ -71,17 +71,17 @@ impl Subcommand for FeedCreateEditFeedCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
-            return CommandResponse::Message(Box::new(|message| {
+            return Some(CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
-                }))
+                })))
         };
 
         let Some(channel_id) = options.get("channel").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string()).and_then(|value| value.parse::<u64>().ok())) else {
-            return CommandResponse::Message(Box::new(|message| {
+            return Some(CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
-                }))
+                })))
         };
 
         let server_id: i64 = interaction
@@ -108,12 +108,12 @@ impl Subcommand for FeedCreateEditFeedCommand {
                 message.embed(embed)
             })
             .await else {
-                return CommandResponse::Message(Box::new(move |message| {
+                return Some(CommandResponse::Message(Box::new(move |message| {
                 message.content(
                     "Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again."
                         .to_string(),
                 )
-            }));
+            })));
             };
 
         let port: i32 = port.into();
@@ -132,12 +132,12 @@ impl Subcommand for FeedCreateEditFeedCommand {
 
         if let Err(err) = query_result {
             eprintln!("Failed to save channel feed: {err}");
-            return CommandResponse::Message(Box::new(move |message| {
+            return Some(CommandResponse::Message(Box::new(move |message| {
                 message.content(
                     "Your feed couldn't be saved. Contact doinkythederp if this continues."
                         .to_string(),
                 )
-            }));
+            })));
         }
 
         println!("New edit feed for {address_string}");
@@ -154,11 +154,11 @@ impl Subcommand for FeedCreateEditFeedCommand {
             });
         }
 
-        CommandResponse::Message(Box::new(move |message| {
+        Some(CommandResponse::Message(Box::new(move |message| {
             message.content(format!(
                 ":white_check_mark: Created an edit-style status feed for `{}` in <#{}>",
                 &address_string, channel_id
             ))
-        }))
+        })))
     }
 }

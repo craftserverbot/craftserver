@@ -74,7 +74,7 @@ impl Subcommand for FeedCreateCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let subcommand_data = *options.values().next().unwrap();
         let subcommand = self
             .subcommands

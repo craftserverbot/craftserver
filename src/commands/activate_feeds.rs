@@ -53,7 +53,7 @@ impl CommandInfo for ActivateFeedsCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         _options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let guild_id: i64 = interaction
             .guild_id
             .expect("must be run in a server")
@@ -140,6 +140,6 @@ impl CommandInfo for ActivateFeedsCommand {
             };
         });
 
-        CommandResponse::Defer
+        Some(CommandResponse::Defer)
     }
 }

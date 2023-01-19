@@ -77,7 +77,7 @@ impl CommandInfo for FeatureCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         _options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let subcommand_data = &interaction.data.options[0];
         let subcommand = self
             .subcommands

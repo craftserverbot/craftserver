@@ -70,7 +70,7 @@ pub trait CommandInfo: Sync + Send + Named {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a>;
+    ) -> Option<CommandResponse<'a>>;
 }
 
 #[async_trait]
@@ -103,5 +103,5 @@ pub trait Subcommand: Sync + Send + Named {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a>;
+    ) -> Option<CommandResponse<'a>>;
 }

@@ -58,7 +58,7 @@ impl Subcommand for FeatureDisableCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let feature_opt = options.get("feature").unwrap().value.as_ref().unwrap();
         let feature_name = feature_opt.as_str().unwrap();
         let guild_id: i64 = interaction.guild_id.unwrap().0.try_into().unwrap();
@@ -84,6 +84,8 @@ impl Subcommand for FeatureDisableCommand {
             )
         };
 
-        CommandResponse::Message(Box::new(|message| message.content(response)))
+        Some(CommandResponse::Message(Box::new(|message| {
+            message.content(response)
+        })))
     }
 }

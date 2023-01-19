@@ -67,17 +67,17 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
-            return CommandResponse::Message(Box::new(|message| {
+            return Some(CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
-                }))
+                })))
         };
 
         let Some(channel_id) = options.get("channel").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string()).and_then(|value| value.parse::<u64>().ok())) else {
-            return CommandResponse::Message(Box::new(|message| {
+            return Some(CommandResponse::Message(Box::new(|message| {
                     message.content(INVALID_REQUEST.to_string())
-                }))
+                })))
         };
 
         let server_id: i64 = interaction
@@ -106,17 +106,17 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
         match query_result {
             Err(err) => {
                 eprintln!("Failed to delete channel feed: {err}");
-                CommandResponse::Message(Box::new(move |message| {
+                Some(CommandResponse::Message(Box::new(move |message| {
                     message.content(
                         "Your feed couldn't be deleted. Contact doinkythederp if this continues."
                             .to_string(),
                     )
-                }))
+                })))
             }
             Ok(query_result) => {
                 println!("Deleted status feed for {address_string}");
 
-                CommandResponse::Message(Box::new(move |message| {
+                Some(CommandResponse::Message(Box::new(move |message| {
                     message.content(if query_result.rows_affected() == 0 {
                         format!(
                         ":x: Couldn't find any standard-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
@@ -126,7 +126,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                         ":wastebasket: Deleted a standard-style feed for `{}` in <#{}>",
                         &address_string, channel_id
                     ) })
-                }))
+                })))
             }
         }
     }

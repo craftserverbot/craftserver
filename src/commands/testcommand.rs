@@ -40,9 +40,9 @@ impl CommandInfo for TestcommandCommand {
         _ctx: &Context,
         _interaction: &'a ApplicationCommandInteraction,
         _options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
-        CommandResponse::Message(Box::new(|message| {
+    ) -> Option<CommandResponse<'a>> {
+        Some(CommandResponse::Message(Box::new(|message| {
             message.content("Hey, I'm alive!".to_string())
-        }))
+        })))
     }
 }

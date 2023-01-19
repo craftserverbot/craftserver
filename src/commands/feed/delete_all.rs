@@ -89,7 +89,7 @@ impl Subcommand for FeedDeleteAllCommand {
         _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let address_string = options.get("address").and_then(|opt| {
             opt.value
                 .as_ref()
@@ -154,9 +154,9 @@ impl Subcommand for FeedDeleteAllCommand {
             .await;
         }
 
-        CommandResponse::Message(Box::new(move |message| {
+        Some(CommandResponse::Message(Box::new(move |message| {
             message.content(format!("Deleted {} status feed(s).", num_affected))
-        }))
+        })))
     }
 }
 

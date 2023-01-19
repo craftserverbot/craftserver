@@ -69,7 +69,7 @@ impl Subcommand for FeedListCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let channel_id = options.get("channel").and_then(|opt| {
             opt.value
                 .as_ref()
@@ -86,17 +86,17 @@ impl Subcommand for FeedListCommand {
             .expect("id too big to store");
 
         let Ok(feeds) = get_feeds(&self.bot.db_pool, server_id).await else {
-            return CommandResponse::Message(Box::new(move |message| {
+            return Some(CommandResponse::Message(Box::new(move |message| {
                 message.content(
                     "Your feed couldn't be saved. Contact doinkythederp if this continues."
                         .to_string(),
                 )
-            }));
+            })));
         };
 
         let feed_count = feeds.standard.len() + feeds.edit.len();
 
-        CommandResponse::Message(Box::new(move |message| {
+        Some(CommandResponse::Message(Box::new(move |message| {
             message
                 .content(format!(
                     ":scroll: This server has {} status feed(s).",
@@ -143,7 +143,7 @@ impl Subcommand for FeedListCommand {
                             false,
                         )
                 })
-        }))
+        })))
     }
 }
 

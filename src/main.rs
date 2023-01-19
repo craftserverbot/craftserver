@@ -107,9 +107,9 @@ impl EventHandler for Handler {
                     commands: &'a Commands,
                     ctx: &Context,
                     interaction: &'a ApplicationCommandInteraction,
-                ) -> CommandResponse<'a> {
+                ) -> Option<CommandResponse<'a>> {
                     let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
-                        return CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string())));
+                        return Some(CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string()))));
                     };
                     command_info
                         .run(
@@ -123,18 +123,19 @@ impl EventHandler for Handler {
                 let commands = bot.commands.read().await;
                 let content = get_response(&commands, &ctx, &interaction).await;
 
-                if let Err(why) = interaction
-                    .create_interaction_response(&ctx.http, |response| match content {
-                        CommandResponse::Defer => {
-                            response.kind(InteractionResponseType::DeferredChannelMessageWithSource)
-                        }
-                        CommandResponse::Message(builder) => response
-                            .kind(InteractionResponseType::ChannelMessageWithSource)
-                            .interaction_response_data(builder),
-                    })
-                    .await
-                {
-                    println!("Cannot respond to slash command: {}", why);
+                if let Some(content) = content {
+                    if let Err(why) = interaction
+                        .create_interaction_response(&ctx.http, |response| match content {
+                            CommandResponse::Defer => response
+                                .kind(InteractionResponseType::DeferredChannelMessageWithSource),
+                            CommandResponse::Message(builder) => response
+                                .kind(InteractionResponseType::ChannelMessageWithSource)
+                                .interaction_response_data(builder),
+                        })
+                        .await
+                    {
+                        println!("Cannot respond to slash command: {}", why);
+                    }
                 }
             });
         }

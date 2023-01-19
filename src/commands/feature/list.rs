@@ -51,11 +51,11 @@ impl Subcommand for FeatureListCommand {
         ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
-    ) -> CommandResponse<'a> {
+    ) -> Option<CommandResponse<'a>> {
         let guild_id: i64 = interaction.guild_id.unwrap().0.try_into().unwrap();
         let disabled_features = get_guild_disabled_features(&self.bot.db_pool, guild_id).await;
 
-        CommandResponse::Message(Box::new(|message| {
+        Some(CommandResponse::Message(Box::new(|message| {
             message.embed(move |embed| {
                 embed.title("Features").description(format!(
                     "Moderators can enable or disable certain features of CraftServer. Access to slash commands can be controlled directly through Discord's server settings menu.\n\n{}",
@@ -78,6 +78,6 @@ impl Subcommand for FeatureListCommand {
                         .join("\n")
                 ))
             })
-        }))
+        })))
     }
 }
