@@ -12,6 +12,7 @@ use serenity::model::prelude::InteractionResponseType;
 use serenity::prelude::Context;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
+use server_mappings::get_pretty_name;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -166,9 +167,17 @@ pub fn create_server_info_builder<'a>(
             (
                 image,
                 Box::new(move |mut embed| {
+                    let pretty_name = get_pretty_name(&address_string);
+
+                    let mut footer_text = format!("Ping: {}ms", ping.1.as_millis());
+
+                    if pretty_name.is_some() {
+                        footer_text = format!("{} • {}", address_string, footer_text);
+                    }
+
                     embed = embed
-                        .title(address_string)
-                        .footer(|footer| footer.text(format!("Ping: {}ms", ping.1.as_millis())))
+                        .title(pretty_name.unwrap_or(&address_string))
+                        .footer(|footer| footer.text(footer_text))
                         .color(Color::KERBAL)
                         .field("Status", ":green_circle: Online", true);
 
