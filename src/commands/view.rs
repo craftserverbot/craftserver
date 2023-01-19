@@ -188,14 +188,12 @@ pub fn create_server_info_builder<'a>(
                         embed = embed.field("Version", version.name, false);
                     }
 
-                    if let Some(description) = ping.0.description {
-                        let text = match description.extra {
-                            Some(text) => text.to_markdown(),
-                            None => description.text,
-                        };
-                        let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
-                        embed = embed.description(text);
-                    }
+                    let text = match ping.0.description.extra {
+                        Some(text) => text.to_markdown(),
+                        None => ping.0.description.text,
+                    };
+                    let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
+                    embed = embed.description(text);
 
                     embed
                 }),
