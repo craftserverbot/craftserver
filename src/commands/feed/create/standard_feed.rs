@@ -1,23 +1,23 @@
-use std::{any::Any, sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use serenity::{
-    builder::{CreateApplicationCommand, CreateApplicationCommandOption},
+    builder::CreateApplicationCommandOption,
     model::prelude::{
         command::CommandOptionType,
         interaction::application_command::ApplicationCommandInteraction, ChannelType,
     },
     prelude::Context,
 };
-use sqlx::{query, PgPool};
+use sqlx::query;
 
 use crate::{
     commands::{view::parse_address, Subcommand},
     Bot,
 };
 
-use super::{CommandInfo, CommandResponse};
+use super::CommandResponse;
 
 const NAME: &str = "standard-feed";
 

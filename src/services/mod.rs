@@ -1,9 +1,8 @@
-use std::{any::Any, error::Error, sync::Arc};
+use std::error::Error;
 
 use async_trait::async_trait;
 use craftserver::Named;
-use serenity::{model::prelude::GuildId, prelude::Context};
-use strum_macros::{Display, EnumString};
+use serenity::prelude::Context;
 
 pub mod feeds;
 

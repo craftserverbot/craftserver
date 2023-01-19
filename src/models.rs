@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 use sqlx::{query, query_as, PgPool};
 
 use crate::GuildFeature;
@@ -97,7 +95,7 @@ pub async fn get_guild_disabled_features(db_pool: &PgPool, guild_id: i64) -> Vec
     .await
     .unwrap()
     .into_iter()
-    .map(|feature| {
+    .filter_map(|feature| {
         let parsed = feature.name.parse().ok();
         if parsed.is_none() {
             eprintln!(
@@ -107,6 +105,5 @@ pub async fn get_guild_disabled_features(db_pool: &PgPool, guild_id: i64) -> Vec
         }
         parsed
     })
-    .flatten()
     .collect()
 }

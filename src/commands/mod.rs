@@ -42,7 +42,7 @@ pub trait CommandInfo: Sync + Send + Named {
     where
         Self: Sized;
 
-    fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>>
+    fn subcommands(_bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>>
     where
         Self: Sized,
     {
@@ -79,7 +79,7 @@ pub trait Subcommand: Sync + Send + Named {
     where
         Self: Sized;
 
-    fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>>
+    fn subcommands(_bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>>
     where
         Self: Sized,
     {

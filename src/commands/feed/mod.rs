@@ -1,21 +1,16 @@
-use std::{any::Any, collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{create_command_options, CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{create_command_options, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommand,
     model::{
-        prelude::{
-            command::CommandOptionType,
-            interaction::application_command::ApplicationCommandInteraction, ChannelType,
-        },
-        Permissions,
+        prelude::interaction::application_command::ApplicationCommandInteraction, Permissions,
     },
     prelude::Context,
 };
-use sqlx::{query, PgPool};
 
-use crate::{commands::view::parse_address, Bot};
+use crate::Bot;
 
 use self::{
     create::FeedCreateCommand, delete::FeedDeleteCommand, delete_all::FeedDeleteAllCommand,

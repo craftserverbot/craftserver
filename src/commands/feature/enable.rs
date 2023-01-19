@@ -14,7 +14,6 @@ use strum::EnumMessage;
 
 use crate::{
     commands::{CommandResponse, Subcommand},
-    services::Service,
     Bot,
 };
 
@@ -55,7 +54,7 @@ impl Subcommand for FeatureEnableCommand {
 
     async fn run<'a>(
         &self,
-        ctx: &Context,
+        _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
@@ -84,6 +83,8 @@ impl Subcommand for FeatureEnableCommand {
             )
         };
 
-        Some(CommandResponse::Message(Box::new(|message| message.content(response))))
+        Some(CommandResponse::Message(Box::new(|message| {
+            message.content(response)
+        })))
     }
 }

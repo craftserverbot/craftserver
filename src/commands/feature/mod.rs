@@ -2,22 +2,18 @@ use self::{
     disable::FeatureDisableCommand, enable::FeatureEnableCommand, list::FeatureListCommand,
 };
 
-use super::{CommandInfo, CommandResponse, CommandType, Subcommand};
+use super::{CommandInfo, CommandResponse, Subcommand};
 use crate::Bot;
 use async_trait::async_trait;
-use craftserver::{create_command_options, CommandOptions, Named, DEBUG_MODE_ONLY};
-use lazy_static::lazy_static;
+use craftserver::{create_command_options, CommandOptions, Named};
+
 use serenity::{
     model::{
-        prelude::{
-            command::CommandOptionType,
-            interaction::application_command::ApplicationCommandInteraction,
-        },
-        Permissions,
+        prelude::interaction::application_command::ApplicationCommandInteraction, Permissions,
     },
     prelude::Context,
 };
-use std::{collections::HashMap, env, str::FromStr, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 mod disable;
 mod enable;

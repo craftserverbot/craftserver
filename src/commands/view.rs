@@ -3,22 +3,19 @@ use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use lazy_static::lazy_static;
 use regex::{Regex, RegexBuilder};
-use serenity::builder::{CreateEmbed, CreateInteractionResponseData, CreateMessage};
+use serenity::builder::CreateEmbed;
 use serenity::model::prelude::command::CommandOptionType;
-use serenity::model::prelude::interaction::application_command::{
-    ApplicationCommandInteraction, CommandDataOption,
-};
-use serenity::model::prelude::InteractionResponseType;
+use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
+use serenity::model::prelude::interaction::InteractionResponseType;
 use serenity::prelude::Context;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
 use server_mappings::get_pretty_name;
 use std::borrow::Cow;
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::select;
+
 use tokio::sync::Mutex;
 use tokio::time::sleep;
 

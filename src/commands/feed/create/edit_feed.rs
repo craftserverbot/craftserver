@@ -1,17 +1,17 @@
-use std::{any::Any, sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
 use elytra_ping::ping_or_timeout;
 use serenity::{
-    builder::{CreateApplicationCommand, CreateApplicationCommandOption},
+    builder::CreateApplicationCommandOption,
     model::prelude::{
         command::CommandOptionType,
         interaction::application_command::ApplicationCommandInteraction, ChannelId, ChannelType,
     },
     prelude::Context,
 };
-use sqlx::{query, PgPool};
+use sqlx::query;
 
 use crate::{
     commands::{
@@ -21,7 +21,7 @@ use crate::{
     Bot,
 };
 
-use super::{CommandInfo, CommandResponse};
+use super::CommandResponse;
 
 const NAME: &str = "edit-feed";
 

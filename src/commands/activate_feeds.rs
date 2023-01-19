@@ -1,19 +1,15 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{models::UpdateFeed, CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{models::UpdateFeed, CommandOptions, Named};
 use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateApplicationCommand,
-    model::prelude::{
-        command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction, ChannelId, ChannelType,
-    },
+    model::prelude::{interaction::application_command::ApplicationCommandInteraction, ChannelId},
     prelude::Context,
 };
-use sqlx::{query, query_as, PgPool};
 
-use crate::{commands::view::parse_address, Bot};
+use crate::Bot;
 
 use super::{
     view::{create_server_info_builder, PING_TIMEOUT},

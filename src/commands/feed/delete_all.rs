@@ -1,16 +1,16 @@
-use std::{any::Any, str::FromStr, sync::Arc};
+use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{CommandOptions, Named};
 use serenity::{
-    builder::{CreateApplicationCommand, CreateApplicationCommandOption},
+    builder::CreateApplicationCommandOption,
     model::prelude::{
         command::CommandOptionType,
         interaction::application_command::ApplicationCommandInteraction, ChannelType,
     },
     prelude::Context,
 };
-use sqlx::{query, PgPool, QueryBuilder};
+use sqlx::{PgPool, QueryBuilder};
 use strum::{EnumMessage, IntoEnumIterator};
 use strum_macros::{EnumIter, EnumMessage, EnumString, IntoStaticStr};
 
@@ -19,7 +19,7 @@ use crate::{
     Bot,
 };
 
-use super::{CommandInfo, CommandResponse};
+use super::CommandResponse;
 
 const NAME: &str = "delete-all";
 

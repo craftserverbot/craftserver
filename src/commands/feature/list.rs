@@ -1,4 +1,4 @@
-use std::{str::FromStr, sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{models::get_guild_disabled_features, CommandOptions, GuildFeature, Named};
@@ -9,12 +9,11 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::query;
+
 use strum::{EnumMessage, IntoEnumIterator};
 
 use crate::{
     commands::{CommandResponse, Subcommand},
-    services::Service,
     Bot,
 };
 
@@ -48,9 +47,9 @@ impl Subcommand for FeatureListCommand {
 
     async fn run<'a>(
         &self,
-        ctx: &Context,
+        _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
-        options: CommandOptions<'a>,
+        _options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
         let guild_id: i64 = interaction.guild_id.unwrap().0.try_into().unwrap();
         let disabled_features = get_guild_disabled_features(&self.bot.db_pool, guild_id).await;
@@ -71,7 +70,7 @@ impl Subcommand for FeatureListCommand {
                                 },
                                 feature.get_message().unwrap(),
                                 if is_enabled { "enabled" } else { "disabled" },
-                                feature.to_string()
+                                feature
                             )
                         })
                         .collect::<Vec<String>>()

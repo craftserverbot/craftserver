@@ -14,7 +14,6 @@ use sqlx::{query_as, PgPool};
 
 use crate::{
     commands::{CommandResponse, Subcommand},
-    services::Service,
     Bot,
 };
 
@@ -66,11 +65,11 @@ impl Subcommand for FeedListCommand {
 
     async fn run<'a>(
         &self,
-        ctx: &Context,
+        _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let channel_id = options.get("channel").and_then(|opt| {
+        let _channel_id = options.get("channel").and_then(|opt| {
             opt.value
                 .as_ref()
                 .and_then(|value| value.as_str())

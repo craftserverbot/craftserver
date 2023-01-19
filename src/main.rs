@@ -1,7 +1,6 @@
 pub mod commands;
 pub mod services;
 
-use std::any::Any;
 use std::collections::HashMap;
 use std::env;
 use std::sync::Arc;
@@ -12,7 +11,7 @@ use commands::feed::FeedCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
-use craftserver::{create_command_options, map_named, Named};
+use craftserver::{create_command_options, map_named};
 use serenity::async_trait;
 use serenity::builder::CreateApplicationCommands;
 use serenity::model::application::command::Command;
