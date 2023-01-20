@@ -263,54 +263,8 @@ fn format_server_description(description: ServerDescription) -> String {
         text.0
             .into_iter()
             .map(|component| match component {
-                FancyTextComponent::PlainText { text } => text.trim().to_string(),
-                FancyTextComponent::ColorText { color, text } => {
-                    lazy_static! {
-                        static ref RGB_PATTERN: Regex =
-                            Regex::new("(?i)^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$").unwrap();
-                    }
-
-                    if let Some(_captures) = RGB_PATTERN.find(&color) {
-                        // discord's ansi rgb support is non-existent :|
-
-                        // let red = captures.get(1).unwrap().as_str();
-                        // let red = u8::from_str_radix(red, 16).unwrap();
-
-                        // let green = captures.get(2).unwrap().as_str();
-                        // let green = u8::from_str_radix(green, 16).unwrap();
-
-                        // let blue = captures.get(3).unwrap().as_str();
-                        // let blue = u8::from_str_radix(blue, 16).unwrap();
-
-                        // return Style::new().fg(RGB(red, green, blue)).paint(text).to_string();
-                        return text;
-                    }
-
-                    let color = match color.as_ref() {
-                        // dark colors
-                        "black" => "30",
-                        "dark_red" => "31",
-                        "dark_green" => "32",
-                        "gold" => "33",
-                        "dark_blue" => "34",
-                        "dark_purple" => "35",
-                        "dark_aqua" => "36",
-                        "gray" => "37",
-                        // bright colors
-                        "dark_gray" => "90",
-                        "red" => "91",
-                        "green" => "92",
-                        "yellow" => "93",
-                        "blue" => "94",
-                        "light_purple" => "95",
-                        "aqua" => "96",
-                        "white" => "97",
-                        // other
-                        _ => "0",
-                    };
-
-                    format!("\x1B[0m\x1B[0;{}m{}\x1B[0m", color, text.trim())
-                }
+                FancyTextComponent::PlainText { text } => text,
+                FancyTextComponent::ColorText { text, .. } => text,
                 FancyTextComponent::NestedText {
                     bold,
                     italic,
@@ -341,7 +295,7 @@ fn format_server_description(description: ServerDescription) -> String {
                         text = Style::new().bold().paint(text).to_string();
                     }
 
-                    text.trim().to_string()
+                    text
                 }
             })
             .collect()
@@ -369,7 +323,7 @@ fn format_server_description(description: ServerDescription) -> String {
             ("d", "95"),
             ("e", "93"),
             ("f", "97"),
-            ("k", ""),
+            ("k", "0"),
             ("l", "1"),
             ("m", "9"),
             ("n", "4"),
