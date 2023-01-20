@@ -44,7 +44,7 @@ impl Named for FeedsService {
 #[async_trait]
 impl Service for FeedsService {
     async fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
-        let guilds = UpdateFeed::all_guilds(&self.db_pool).await?;
+        let guilds = Guild::all_ids(&self.db_pool).await?;
 
         self.running = true;
 

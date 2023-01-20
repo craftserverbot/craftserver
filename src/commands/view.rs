@@ -1,8 +1,11 @@
+use ansi_term::Style;
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use elytra_ping::parse::fancy_string::{FancyText, FancyTextComponent};
+use elytra_ping::parse::ServerDescription;
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use lazy_static::lazy_static;
-use regex::{Regex, RegexBuilder};
+use regex::{Captures, Regex, RegexBuilder};
 use serenity::builder::CreateEmbed;
 use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
@@ -12,7 +15,9 @@ use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
 use server_mappings::get_pretty_name;
 use std::borrow::Cow;
+use unindent::unindent;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -194,11 +199,8 @@ pub fn create_server_info_builder<'a>(
                         embed = embed.field("Version", version.name, false);
                     }
 
-                    let text = match ping.0.description.extra {
-                        Some(text) => text.to_markdown(),
-                        None => ping.0.description.text,
-                    };
-                    let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
+                    let description = unindent(&format_server_description(ping.0.description));
+                    let text = format!("```ansi\n{}\n```", description);
                     embed = embed.description(text);
 
                     embed
@@ -256,57 +258,142 @@ fn decode_image(image_url: &str) -> Option<Vec<u8>> {
     Some(image)
 }
 
-fn format_code_to_ansi(mut text: String) -> String {
-    lazy_static! {
-        static ref BASE_FORMATS: Vec<(String, String)> = vec![
-            ('0', "30"),
-            ('1', "34"),
-            ('2', "32"),
-            ('3', "36"),
-            ('4', "31"),
-            ('5', "35"),
-            ('6', "33"),
-            ('7', "37"),
-            ('8', "90"),
-            ('9', "94"),
-            ('a', "92"),
-            ('b', "96"),
-            ('c', "91"),
-            ('d', "95"),
-            ('e', "93"),
-            ('f', "97"),
-        ]
-        .into_iter()
-        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m")))
-        .collect();
-        static ref PERSISTANT_FORMATS: Vec<(String, String)> =
-            vec![('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")]
-                .into_iter()
-                .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m")))
-                .collect();
-        static ref UNUSED_FORMATS: Vec<(String, String)> = vec!['k']
+fn format_server_description(description: ServerDescription) -> String {
+    fn format_fancy_text(text: FancyText) -> String {
+        text.0
             .into_iter()
-            .map(|code| (code.to_string(), String::new()))
-            .collect();
+            .map(|component| match component {
+                FancyTextComponent::PlainText { text } => text.trim().to_string(),
+                FancyTextComponent::ColorText { color, text } => {
+                    lazy_static! {
+                        static ref RGB_PATTERN: Regex =
+                            Regex::new("(?i)^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$").unwrap();
+                    }
+
+                    if let Some(_captures) = RGB_PATTERN.find(&color) {
+                        // discord's ansi rgb support is non-existent :|
+
+                        // let red = captures.get(1).unwrap().as_str();
+                        // let red = u8::from_str_radix(red, 16).unwrap();
+
+                        // let green = captures.get(2).unwrap().as_str();
+                        // let green = u8::from_str_radix(green, 16).unwrap();
+
+                        // let blue = captures.get(3).unwrap().as_str();
+                        // let blue = u8::from_str_radix(blue, 16).unwrap();
+
+                        // return Style::new().fg(RGB(red, green, blue)).paint(text).to_string();
+                        return text;
+                    }
+
+                    let color = match color.as_ref() {
+                        // dark colors
+                        "black" => "30",
+                        "dark_red" => "31",
+                        "dark_green" => "32",
+                        "gold" => "33",
+                        "dark_blue" => "34",
+                        "dark_purple" => "35",
+                        "dark_aqua" => "36",
+                        "gray" => "37",
+                        // bright colors
+                        "dark_gray" => "90",
+                        "red" => "91",
+                        "green" => "92",
+                        "yellow" => "93",
+                        "blue" => "94",
+                        "light_purple" => "95",
+                        "aqua" => "96",
+                        "white" => "97",
+                        // other
+                        _ => "0",
+                    };
+
+                    format!("\x1B[0m\x1B[0;{}m{}\x1B[0m", color, text.trim())
+                }
+                FancyTextComponent::NestedText {
+                    bold,
+                    italic,
+                    underlined,
+                    strikethrough,
+                    obfuscated,
+                    extra,
+                } => {
+                    let mut text = format_fancy_text(extra);
+
+                    if obfuscated {
+                        text = text.chars().map(|_| '█').collect();
+                    }
+
+                    if strikethrough {
+                        text = Style::new().strikethrough().paint(text).to_string();
+                    }
+
+                    if underlined {
+                        text = Style::new().underline().paint(text).to_string();
+                    }
+
+                    if italic {
+                        text = Style::new().italic().paint(text).to_string();
+                    }
+
+                    if bold {
+                        text = Style::new().bold().paint(text).to_string();
+                    }
+
+                    text.trim().to_string()
+                }
+            })
+            .collect()
     }
 
-    let formats = BASE_FORMATS
-        .iter()
-        .chain(PERSISTANT_FORMATS.iter())
-        .chain(UNUSED_FORMATS.iter());
+    fn format_legacy_text(text: String) -> String {
+        lazy_static! {
+            static ref COLOR_PATTERN: Regex = Regex::new("(?i)§([0-9a-fk-or])").unwrap();
+        }
 
-    for (code, ansi) in formats {
-        text = text.replace(code, ansi);
+        let colors = HashMap::from([
+            ("0", "30"),
+            ("1", "34"),
+            ("2", "32"),
+            ("3", "36"),
+            ("4", "31"),
+            ("5", "35"),
+            ("6", "33"),
+            ("7", "37"),
+            ("8", "90"),
+            ("9", "94"),
+            ("a", "92"),
+            ("b", "96"),
+            ("c", "91"),
+            ("d", "95"),
+            ("e", "93"),
+            ("f", "97"),
+            ("k", ""),
+            ("l", "1"),
+            ("m", "9"),
+            ("n", "4"),
+            ("o", "3"),
+            ("r", "0"),
+        ]);
+
+        let text = COLOR_PATTERN
+            .replace_all(&text, |captures: &Captures| {
+                let code = captures.get(1).unwrap().as_str();
+                let color = colors.get(code).unwrap_or(&"0");
+
+                format!("\x1B[0m\x1B[0;{}m", color)
+            })
+            .trim()
+            .to_string();
+
+        text
     }
 
-    text = text.replace('`', "\u{200b}`");
+    let text = match description.extra {
+        Some(text) => format_fancy_text(text),
+        None => description.text,
+    };
 
-    lazy_static! {
-        static ref LEADING_WHITESPACE: Regex =
-            RegexBuilder::new("^\\s+").multi_line(true).build().unwrap();
-    }
-
-    text = LEADING_WHITESPACE.replace_all(&text, "").to_string();
-
-    text
+    format_legacy_text(text)
 }

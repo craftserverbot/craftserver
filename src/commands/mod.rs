@@ -4,9 +4,12 @@ use async_trait::async_trait;
 use craftserver::{map_named, CommandOptions, Named};
 use serenity::{
     builder::{
-        CreateApplicationCommand, CreateApplicationCommandOption, CreateInteractionResponseData,
+        CreateApplicationCommand, CreateApplicationCommandOption, CreateAutocompleteResponse,
+        CreateInteractionResponseData,
     },
-    model::prelude::interaction::application_command::ApplicationCommandInteraction,
+    model::prelude::interaction::{
+        application_command::ApplicationCommandInteraction, autocomplete::AutocompleteInteraction,
+    },
     prelude::Context,
 };
 
@@ -29,6 +32,9 @@ pub enum CommandResponse<'a> {
         >,
     ),
 }
+
+pub type AutocompleteResponse =
+    Box<dyn Send + FnOnce(&mut CreateAutocompleteResponse) -> &mut CreateAutocompleteResponse>;
 
 pub enum CommandType {
     Standard,
@@ -71,6 +77,16 @@ pub trait CommandInfo: Sync + Send + Named {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>>;
+
+    #[allow(unused_variables)]
+    async fn autocomplete<'a>(
+        &self,
+        ctx: &Context,
+        interaction: &'a AutocompleteInteraction,
+        options: CommandOptions<'a>,
+    ) -> Option<AutocompleteResponse> {
+        None
+    }
 }
 
 #[async_trait]
@@ -104,4 +120,14 @@ pub trait Subcommand: Sync + Send + Named {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>>;
+
+    #[allow(unused_variables)]
+    async fn autocomplete<'a>(
+        &self,
+        ctx: &Context,
+        interaction: &'a AutocompleteInteraction,
+        options: CommandOptions<'a>,
+    ) -> Option<AutocompleteResponse> {
+        None
+    }
 }

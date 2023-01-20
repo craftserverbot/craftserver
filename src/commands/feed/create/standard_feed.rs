@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{models::Guild, CommandOptions, Named, INVALID_REQUEST};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -119,6 +119,9 @@ impl Subcommand for FeedCreateStandardFeedCommand {
             let bot = self.bot.clone();
             let http = ctx.http.clone();
             tokio::spawn(async move {
+                Guild::create_if_missing(&bot.db_pool, server_id)
+                    .await
+                    .unwrap();
                 let services = bot.services.read().await;
                 let mut channel_feed_service = services.status_feed.write().await;
                 channel_feed_service
