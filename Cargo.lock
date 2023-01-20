@@ -158,6 +158,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dfb24e866b15a1af2a1b663f10c6b6b8f397a84aadb828f12e5b289ec23a3a3c"
 
 [[package]]
+name = "cargo-lock"
+version = "8.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031718ddb8f78aa5def78a09e90defe30151d1f6c672f937af4dd916429ed996"
+dependencies = [
+ "semver",
+ "serde",
+ "toml",
+ "url",
+]
+
+[[package]]
 name = "cc"
 version = "1.0.78"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -214,6 +226,7 @@ dependencies = [
  "ansi_term",
  "async-trait",
  "base64 0.20.0",
+ "cargo-lock",
  "dotenvy",
  "elytra-ping",
  "futures",
@@ -1302,6 +1315,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "semver"
+version = "1.0.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "58bc9567378fc7690d6b2addae4e60ac2eeea07becb2c64b9f218b53865cba2a"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.152"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1388,7 +1410,7 @@ dependencies = [
 [[package]]
 name = "server-mappings"
 version = "0.1.0"
-source = "git+ssh://git@github.com/craftserverbot/server-mappings.git?branch=main#beda8a84c6bbf30db1fdb4e82db2fcadadbfa4b9"
+source = "git+ssh://git@github.com/craftserverbot/server-mappings.git?branch=main#3f481fda4a7ebe81c266a4299bcd00702b38cbf6"
 dependencies = [
  "phf",
  "phf_codegen",
@@ -1787,6 +1809,15 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "toml"
+version = "0.5.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4f7f0dd8d50a853a531c426359045b1998f04219d88799810762cd4ad314234"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

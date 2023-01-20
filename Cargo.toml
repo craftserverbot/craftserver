@@ -46,3 +46,6 @@ ngrammatic = "0.4.0"
 futures = "0.3.25"
 ansi_term = "0.12.1"
 unindent = "0.1.11"
+
+[build-dependencies]
+cargo-lock = "8.0.3"
