@@ -1,23 +1,26 @@
+use ansi_term::Style;
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use elytra_ping::parse::fancy_string::{FancyText, FancyTextComponent};
+use elytra_ping::parse::ServerDescription;
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use lazy_static::lazy_static;
-use regex::{Regex, RegexBuilder};
-use serenity::builder::{CreateEmbed, CreateInteractionResponseData, CreateMessage};
+use regex::{Captures, Regex, RegexBuilder};
+use serenity::builder::CreateEmbed;
 use serenity::model::prelude::command::CommandOptionType;
-use serenity::model::prelude::interaction::application_command::{
-    ApplicationCommandInteraction, CommandDataOption,
-};
-use serenity::model::prelude::InteractionResponseType;
+use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
+use serenity::model::prelude::interaction::InteractionResponseType;
 use serenity::prelude::Context;
 use serenity::utils::Color;
 use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
+use server_mappings::get_pretty_name;
 use std::borrow::Cow;
+use unindent::unindent;
+
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::select;
+
 use tokio::sync::Mutex;
 use tokio::time::sleep;
 
@@ -166,9 +169,17 @@ pub fn create_server_info_builder<'a>(
             (
                 image,
                 Box::new(move |mut embed| {
+                    let pretty_name = get_pretty_name(&address_string);
+
+                    let mut footer_text = format!("Ping: {}ms", ping.1.as_millis());
+
+                    if pretty_name.is_some() {
+                        footer_text = format!("{} • {}", address_string, footer_text);
+                    }
+
                     embed = embed
-                        .title(address_string)
-                        .footer(|footer| footer.text(format!("Ping: {}ms", ping.1.as_millis())))
+                        .title(pretty_name.unwrap_or(&address_string))
+                        .footer(|footer| footer.text(footer_text))
                         .color(Color::KERBAL)
                         .field("Status", ":green_circle: Online", true);
 
@@ -188,11 +199,8 @@ pub fn create_server_info_builder<'a>(
                         embed = embed.field("Version", version.name, false);
                     }
 
-                    let text = match ping.0.description.extra {
-                        Some(text) => text.to_markdown(),
-                        None => ping.0.description.text,
-                    };
-                    let text = format!("```ansi\n{}\n```", format_code_to_ansi(text));
+                    let description = unindent(&format_server_description(ping.0.description));
+                    let text = format!("```ansi\n{}\n```", description);
                     embed = embed.description(text);
 
                     embed
@@ -250,57 +258,96 @@ fn decode_image(image_url: &str) -> Option<Vec<u8>> {
     Some(image)
 }
 
-fn format_code_to_ansi(mut text: String) -> String {
-    lazy_static! {
-        static ref BASE_FORMATS: Vec<(String, String)> = vec![
-            ('0', "30"),
-            ('1', "34"),
-            ('2', "32"),
-            ('3', "36"),
-            ('4', "31"),
-            ('5', "35"),
-            ('6', "33"),
-            ('7', "37"),
-            ('8', "90"),
-            ('9', "94"),
-            ('a', "92"),
-            ('b', "96"),
-            ('c', "91"),
-            ('d', "95"),
-            ('e', "93"),
-            ('f', "97"),
-        ]
-        .into_iter()
-        .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[0m\x1B[0;{ansi}m")))
-        .collect();
-        static ref PERSISTANT_FORMATS: Vec<(String, String)> =
-            vec![('l', "1"), ('m', "9"), ('n', "4"), ('o', "3"), ('r', "0")]
-                .into_iter()
-                .map(|(code, ansi)| (format!("§{code}"), format!("\x1B[{ansi}m")))
-                .collect();
-        static ref UNUSED_FORMATS: Vec<(String, String)> = vec!['k']
+fn format_server_description(description: ServerDescription) -> String {
+    fn format_fancy_text(text: FancyText) -> String {
+        text.0
             .into_iter()
-            .map(|code| (code.to_string(), String::new()))
-            .collect();
+            .map(|component| match component {
+                FancyTextComponent::PlainText { text } => text,
+                FancyTextComponent::ColorText { text, .. } => text,
+                FancyTextComponent::NestedText {
+                    bold,
+                    italic,
+                    underlined,
+                    strikethrough,
+                    obfuscated,
+                    extra,
+                } => {
+                    let mut text = format_fancy_text(extra);
+
+                    if obfuscated {
+                        text = text.chars().map(|_| '█').collect();
+                    }
+
+                    if strikethrough {
+                        text = Style::new().strikethrough().paint(text).to_string();
+                    }
+
+                    if underlined {
+                        text = Style::new().underline().paint(text).to_string();
+                    }
+
+                    if italic {
+                        text = Style::new().italic().paint(text).to_string();
+                    }
+
+                    if bold {
+                        text = Style::new().bold().paint(text).to_string();
+                    }
+
+                    text
+                }
+            })
+            .collect()
     }
 
-    let formats = BASE_FORMATS
-        .iter()
-        .chain(PERSISTANT_FORMATS.iter())
-        .chain(UNUSED_FORMATS.iter());
+    fn format_legacy_text(text: String) -> String {
+        lazy_static! {
+            static ref COLOR_PATTERN: Regex = Regex::new("(?i)§([0-9a-fk-or])").unwrap();
+        }
 
-    for (code, ansi) in formats {
-        text = text.replace(code, ansi);
+        let colors = HashMap::from([
+            ("0", "30"),
+            ("1", "34"),
+            ("2", "32"),
+            ("3", "36"),
+            ("4", "31"),
+            ("5", "35"),
+            ("6", "33"),
+            ("7", "37"),
+            ("8", "90"),
+            ("9", "94"),
+            ("a", "92"),
+            ("b", "96"),
+            ("c", "91"),
+            ("d", "95"),
+            ("e", "93"),
+            ("f", "97"),
+            ("k", "0"),
+            ("l", "1"),
+            ("m", "9"),
+            ("n", "4"),
+            ("o", "3"),
+            ("r", "0"),
+        ]);
+
+        let text = COLOR_PATTERN
+            .replace_all(&text, |captures: &Captures| {
+                let code = captures.get(1).unwrap().as_str();
+                let color = colors.get(code).unwrap_or(&"0");
+
+                format!("\x1B[0m\x1B[0;{}m", color)
+            })
+            .trim()
+            .to_string();
+
+        text
     }
 
-    text = text.replace('`', "\u{200b}`");
+    let text = match description.extra {
+        Some(text) => format_fancy_text(text),
+        None => description.text,
+    };
 
-    lazy_static! {
-        static ref LEADING_WHITESPACE: Regex =
-            RegexBuilder::new("^\\s+").multi_line(true).build().unwrap();
-    }
-
-    text = LEADING_WHITESPACE.replace_all(&text, "").to_string();
-
-    text
+    format_legacy_text(text)
 }

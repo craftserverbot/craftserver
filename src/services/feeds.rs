@@ -1,8 +1,5 @@
 use super::{Service, ShutdownSignal};
-use crate::{
-    commands::view::{create_server_info_builder, PING_TIMEOUT},
-    Bot,
-};
+use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 use async_trait::async_trait;
 use craftserver::{
     models::UpdateFeed,
@@ -17,23 +14,18 @@ use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateEmbed,
     http::Http,
-    model::prelude::{AttachmentType, ChannelId, GuildId},
+    model::prelude::{AttachmentType, ChannelId},
     prelude::Context,
 };
 use sqlx::{query_as, PgPool};
 use std::{
     backtrace::Backtrace,
-    collections::HashSet,
     error::Error,
-    hint::black_box,
     sync::Arc,
     time::{Duration, Instant},
 };
-use tokio::time::{interval, interval_at, Interval};
-use tokio::{
-    sync::{broadcast, mpsc::error::TryRecvError, RwLock},
-    time::sleep_until,
-};
+
+use tokio::{sync::mpsc::error::TryRecvError, time::sleep_until};
 
 pub struct FeedsService {
     db_pool: PgPool,
@@ -52,7 +44,7 @@ impl Named for FeedsService {
 #[async_trait]
 impl Service for FeedsService {
     async fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
-        let guilds = UpdateFeed::all_guilds(&self.db_pool).await?;
+        let guilds = Guild::all_ids(&self.db_pool).await?;
 
         self.running = true;
 

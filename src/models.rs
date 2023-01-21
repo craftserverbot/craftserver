@@ -1,12 +1,9 @@
-use std::str::FromStr;
-
 use sqlx::{query, query_as, PgPool};
 
 use crate::GuildFeature;
 
 #[derive(Debug)]
 pub struct UpdateFeed {
-    pub feed_id: i32,
     pub ip: String,
     pub port: i32,
     pub channel_id: i64,
@@ -36,7 +33,6 @@ impl UpdateFeed {
 
 #[derive(Debug)]
 pub struct EditFeed {
-    pub feed_id: i32,
     pub ip: String,
     pub port: i32,
     pub channel_id: i64,
@@ -77,14 +73,23 @@ impl Guild {
             .fetch_all(db_pool)
             .await
     }
-    pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
-        query!("select distinct (guild_id) from message_status_feeds;")
+    pub async fn all_ids(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
+        query!("select (id) from guilds;")
             .fetch_all(db_pool)
             .await
-            .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
+            .map(|rows| rows.into_iter().map(|row| row.id).collect())
     }
     pub async fn get_disabled_features(&self, db_pool: &PgPool) -> Vec<GuildFeature> {
         get_guild_disabled_features(db_pool, self.id).await
+    }
+    pub async fn create_if_missing(db_pool: &PgPool, id: i64) -> Result<(), sqlx::Error> {
+        sqlx::query!(
+            "insert into guilds (id) values ($1) on conflict do nothing;",
+            id
+        )
+        .execute(db_pool)
+        .await?;
+        Ok(())
     }
 }
 
@@ -97,7 +102,7 @@ pub async fn get_guild_disabled_features(db_pool: &PgPool, guild_id: i64) -> Vec
     .await
     .unwrap()
     .into_iter()
-    .map(|feature| {
+    .filter_map(|feature| {
         let parsed = feature.name.parse().ok();
         if parsed.is_none() {
             eprintln!(
@@ -107,6 +112,5 @@ pub async fn get_guild_disabled_features(db_pool: &PgPool, guild_id: i64) -> Vec
         }
         parsed
     })
-    .flatten()
     .collect()
 }

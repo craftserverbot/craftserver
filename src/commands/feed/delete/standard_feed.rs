@@ -1,23 +1,30 @@
-use std::{any::Any, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use futures::future::join_all;
+use ngrammatic::CorpusBuilder;
+use serde_json::json;
 use serenity::{
-    builder::{CreateApplicationCommand, CreateApplicationCommandOption},
+    builder::CreateApplicationCommandOption,
     model::prelude::{
         command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction, ChannelType,
+        interaction::{
+            application_command::ApplicationCommandInteraction,
+            autocomplete::AutocompleteInteraction,
+        },
+        ChannelType,
     },
     prelude::Context,
 };
-use sqlx::{query, PgPool};
+use sqlx::query;
 
 use crate::{
-    commands::{view::parse_address, Subcommand},
+    commands::{view::parse_address, AutocompleteResponse, Subcommand},
     Bot,
 };
 
-use super::{CommandInfo, CommandResponse};
+use super::{search_feeds, CommandResponse, FeedIdentity};
 
 const NAME: &str = "standard-feed";
 
@@ -47,38 +54,29 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
             .description("Delete a standard-style status feed in a channel")
             .create_sub_option(|option| {
                 option
-                    .name("address")
-                    .description("The IP address of the server")
+                    .name("feed")
+                    .description("The feed that will be deleted")
                     .kind(CommandOptionType::String)
                     .required(true)
-            })
-            .create_sub_option(|option| {
-                option
-                    .name("channel")
-                    .description("The channel that this feed is posting to")
-                    .kind(CommandOptionType::Channel)
-                    .channel_types(&[ChannelType::Text])
-                    .required(true)
+                    .set_autocomplete(true)
             })
     }
 
     async fn run<'a>(
         &self,
-        ctx: &Context,
+        _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
-            return Some(CommandResponse::Message(Box::new(|message| {
-                    message.content(INVALID_REQUEST.to_string())
-                })))
-        };
+        let options: FeedIdentity =
+            serde_json::from_str(options["feed"].value.as_ref().unwrap().as_str().unwrap())
+                .expect("invalid feed");
 
-        let Some(channel_id) = options.get("channel").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string()).and_then(|value| value.parse::<u64>().ok())) else {
-            return Some(CommandResponse::Message(Box::new(|message| {
-                    message.content(INVALID_REQUEST.to_string())
-                })))
-        };
+        let address = options.0;
+        let port = options.1;
+        let channel_id = options.2;
+
+        let address_string = format!("{}:{}", address, port);
 
         let server_id: i64 = interaction
             .guild_id
@@ -86,12 +84,6 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
             .0
             .try_into()
             .expect("id too big to store");
-
-        let channel_id: i64 = channel_id.try_into().expect("id too big to store");
-
-        let (address, port) = parse_address(&address_string);
-
-        let port: i32 = port.into();
 
         let query_result = query!(
             "delete from update_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
@@ -129,5 +121,51 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                 })))
             }
         }
+    }
+
+    async fn autocomplete<'a>(
+        &self,
+        ctx: &Context,
+        interaction: &'a AutocompleteInteraction,
+        options: CommandOptions<'a>,
+    ) -> Option<AutocompleteResponse> {
+        let feed_option = options.get("feed")?;
+
+        if feed_option.focused {
+            let search = feed_option
+                .value
+                .as_ref()
+                .and_then(|value| value.as_str())
+                .map(|value| value.to_string())?;
+
+            let server_id: i64 = interaction
+                .guild_id
+                .expect("must be run in a server")
+                .0
+                .try_into()
+                .expect("id too big to store");
+
+            let all_feeds: Vec<FeedIdentity> = query!(
+                "select ip, port, channel_id from update_feeds where guild_id = $1;",
+                server_id
+            )
+            .fetch_all(&self.bot.db_pool)
+            .await
+            .expect("failed to fetch feeds")
+            .into_iter()
+            .map(|row| FeedIdentity(row.ip, row.port, row.channel_id))
+            .collect();
+
+            let search_results = search_feeds(search, all_feeds, ctx).await;
+
+            return Some(Box::new(move |autocomplete| {
+                for (name, id) in search_results.into_iter() {
+                    autocomplete.add_string_choice(name, id);
+                }
+                autocomplete
+            }));
+        }
+
+        None
     }
 }
