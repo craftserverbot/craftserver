@@ -5,11 +5,9 @@ use std::collections::HashMap;
 use std::env;
 use std::sync::Arc;
 
-use commands::activate_feeds::ActivateFeedsCommand;
 use commands::botinfo::BotInfoCommand;
 use commands::feature::FeatureCommand;
 use commands::feed::FeedCommand;
-use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
 use craftserver::{create_command_options, get_version_string, map_named, BuildProfile};
@@ -50,12 +48,10 @@ struct Handler {
 impl Handler {
     fn get_commands(bot: Arc<Bot>) -> Commands {
         let services: Vec<Box<dyn CommandInfo>> = vec![
-            Box::new(TestcommandCommand::new(bot.clone())),
             Box::new(ViewCommand::new(bot.clone())),
             Box::new(FeatureCommand::new(bot.clone())),
             Box::new(FeedCommand::new(bot.clone())),
-            Box::new(BotInfoCommand::new(bot.clone())),
-            Box::new(ActivateFeedsCommand::new(bot)),
+            Box::new(BotInfoCommand::new(bot)),
         ];
 
         map_named(services)
