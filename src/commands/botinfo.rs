@@ -46,7 +46,7 @@ impl CommandInfo for BotInfoCommand {
     ) -> &'a mut CreateApplicationCommand {
         command
             .name(NAME)
-            .description("View credits information about the bot")
+            .description("View basic information about the bot")
     }
 
     async fn run<'a>(
