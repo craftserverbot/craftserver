@@ -1,8 +1,9 @@
+use lazy_static::lazy_static;
 use serenity::{
     model::prelude::interaction::application_command::CommandDataOption, prelude::RwLock,
 };
-use std::{collections::HashMap, sync::Arc, time::Duration};
-use strum_macros::{Display, EnumIter, EnumMessage, EnumString};
+use std::{collections::HashMap, str::FromStr, sync::Arc, time::Duration};
+use strum_macros::{AsRefStr, Display, EnumIter, EnumMessage, EnumString, EnumVariantNames};
 
 pub mod models;
 pub mod task_pool;
@@ -66,4 +67,57 @@ pub enum GuildFeature {
     StandardFeeds,
     #[strum(message = "edit-style feeds")]
     EditFeeds,
+}
+
+#[derive(Debug, EnumString, AsRefStr, EnumVariantNames, Copy, Clone)]
+#[strum(serialize_all = "kebab-case")]
+pub enum BuildProfile {
+    Official,
+    Developer,
+    // Public,
+}
+
+impl BuildProfile {
+    pub fn get() -> Self {
+        lazy_static! {
+            static ref PROFILE: BuildProfile =
+                BuildProfile::from_str(env!("BUILD_PROFILE")).expect("");
+        }
+
+        *PROFILE
+    }
+}
+
+#[derive(Debug)]
+pub struct BotVersions {
+    pub craftserver: String,
+    pub elytra_ping: String,
+    pub server_mappings: String,
+}
+
+impl BotVersions {
+    pub fn get() -> Self {
+        Self {
+            craftserver: format!("{} ({})", env!("craftserver_VERSION"), env!("GIT_REF")),
+            elytra_ping: format!(
+                "{} ({})",
+                env!("elytra-ping_VERSION"),
+                env!("elytra_ping_GIT_REF")
+            ),
+            server_mappings: server_mappings::VERSION.to_string(),
+        }
+    }
+}
+
+pub fn get_version_string() -> String {
+    let versions = BotVersions::get();
+    let profile = BuildProfile::get();
+
+    format!(
+        "CraftServer: {}, {} build\nElytra Ping: {}\nLunar Client server mappings: {}",
+        versions.craftserver,
+        profile.as_ref(),
+        versions.elytra_ping,
+        versions.server_mappings
+    )
 }

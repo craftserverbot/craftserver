@@ -50,3 +50,4 @@ rand = "0.8.5"
 
 [build-dependencies]
 cargo-lock = "8.0.3"
+dotenvy = "0.15.6"

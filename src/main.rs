@@ -12,7 +12,7 @@ use commands::feed::FeedCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
-use craftserver::{create_command_options, map_named};
+use craftserver::{create_command_options, get_version_string, map_named};
 use serenity::async_trait;
 use serenity::builder::CreateApplicationCommands;
 use serenity::model::application::command::Command;
@@ -228,6 +228,9 @@ impl EventHandler for Handler {
 
 #[tokio::main]
 async fn main() {
+    let version = get_version_string();
+    println!("{version}");
+
     dotenvy::dotenv().unwrap();
 
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");

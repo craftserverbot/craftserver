@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named};
+use craftserver::{get_version_string, CommandOptions, Named};
 use rand::seq::SliceRandom;
 use serenity::{
     builder::CreateApplicationCommand,
@@ -57,32 +57,10 @@ impl CommandInfo for BotInfoCommand {
     ) -> Option<CommandResponse<'a>> {
         Some(CommandResponse::Message(Box::new(|message| {
             message.embed(|embed| {
-                let versions = BotVersions::get();
                 embed.title("CraftServer").description("CraftServer is an experimental bot for viewing the status of any public Minecraft: Java Edition server. Use the `/view` command to ping a server.")
-                    .field("Version Info", format!("CraftServer: {}\nElytra Ping: {}\nLunar Client server mappings: {}", versions.craftserver, versions.elytra_ping, versions.server_mappings), false)
+                    .field("Version Info", get_version_string(), false)
                     .footer(|footer| footer.text(format!("Fun fact: {}", SPLASHES.choose(&mut rand::thread_rng()).unwrap())))
             })
         })))
-    }
-}
-
-#[derive(Debug)]
-struct BotVersions {
-    pub craftserver: String,
-    pub elytra_ping: String,
-    pub server_mappings: String,
-}
-
-impl BotVersions {
-    pub fn get() -> Self {
-        Self {
-            craftserver: format!("{} ({})", env!("craftserver_VERSION"), env!("GIT_REF")),
-            elytra_ping: format!(
-                "{} ({})",
-                env!("elytra-ping_VERSION"),
-                env!("elytra_ping_GIT_REF")
-            ),
-            server_mappings: server_mappings::VERSION.to_string(),
-        }
     }
 }
