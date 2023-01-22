@@ -5,7 +5,7 @@ use elytra_ping::parse::fancy_string::{FancyText, FancyTextComponent};
 use elytra_ping::parse::ServerDescription;
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use lazy_static::lazy_static;
-use regex::{Captures, Regex, RegexBuilder};
+use regex::{Captures, Regex};
 use serenity::builder::CreateEmbed;
 use serenity::model::prelude::command::CommandOptionType;
 use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;

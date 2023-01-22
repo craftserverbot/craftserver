@@ -1,10 +1,10 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named, INVALID_REQUEST};
-use futures::future::join_all;
-use ngrammatic::CorpusBuilder;
-use serde_json::json;
+use craftserver::{CommandOptions, Named};
+
+
+
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -13,14 +13,13 @@ use serenity::{
             application_command::ApplicationCommandInteraction,
             autocomplete::AutocompleteInteraction,
         },
-        ChannelType,
     },
     prelude::Context,
 };
 use sqlx::query;
 
 use crate::{
-    commands::{view::parse_address, AutocompleteResponse, Subcommand},
+    commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
 

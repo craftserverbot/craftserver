@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -10,14 +10,13 @@ use serenity::{
             application_command::ApplicationCommandInteraction,
             autocomplete::AutocompleteInteraction,
         },
-        ChannelType,
     },
     prelude::Context,
 };
 use sqlx::query;
 
 use crate::{
-    commands::{view::parse_address, AutocompleteResponse, Subcommand},
+    commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
 
