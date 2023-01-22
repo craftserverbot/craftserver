@@ -12,7 +12,7 @@ use commands::feed::FeedCommand;
 use commands::testcommand::TestcommandCommand;
 use commands::view::ViewCommand;
 use commands::CommandInfo;
-use craftserver::{create_command_options, get_version_string, map_named};
+use craftserver::{create_command_options, get_version_string, map_named, BuildProfile};
 use serenity::async_trait;
 use serenity::builder::CreateApplicationCommands;
 use serenity::model::application::command::Command;
@@ -186,8 +186,10 @@ impl EventHandler for Handler {
             let command_info_handle = self.bot.commands.read().await;
 
             let guild_id = env::var("GUILD_ID");
-            if let Ok(guild_id) = guild_id {
+            if BuildProfile::get() == BuildProfile::Developer {
+                let guild_id = guild_id.expect("GUILD_ID must be set in developer mode");
                 let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
+
                 let commands = guild_id
                     .set_application_commands(&ctx.http, |commands_builder| {
                         register_commands(&command_info_handle, commands_builder)
@@ -208,6 +210,17 @@ impl EventHandler for Handler {
                     .unwrap();
 
                 println!("Published {} global application commands", commands.len());
+
+                if let Ok(guild_id) = guild_id {
+                    println!("note: deleting all server-level commands from GUILD_ID={guild_id}");
+
+                    let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
+
+                    guild_id
+                        .set_application_commands(&ctx.http, |builder| builder)
+                        .await
+                        .unwrap();
+                }
             }
         }
 

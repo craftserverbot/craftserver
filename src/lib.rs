@@ -69,7 +69,7 @@ pub enum GuildFeature {
     EditFeeds,
 }
 
-#[derive(Debug, EnumString, AsRefStr, EnumVariantNames, Copy, Clone)]
+#[derive(Debug, EnumString, AsRefStr, EnumVariantNames, Copy, Clone, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 pub enum BuildProfile {
     Official,
