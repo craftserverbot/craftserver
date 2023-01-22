@@ -232,6 +232,7 @@ dependencies = [
  "futures",
  "lazy_static",
  "ngrammatic",
+ "rand",
  "regex",
  "serde",
  "serde_json",

@@ -16,6 +16,7 @@ use serenity::{
 use crate::Bot;
 
 pub mod activate_feeds;
+pub mod botinfo;
 pub mod feature;
 pub mod feed;
 pub mod testcommand;

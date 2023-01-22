@@ -6,6 +6,7 @@ use std::env;
 use std::sync::Arc;
 
 use commands::activate_feeds::ActivateFeedsCommand;
+use commands::botinfo::BotInfoCommand;
 use commands::feature::FeatureCommand;
 use commands::feed::FeedCommand;
 use commands::testcommand::TestcommandCommand;
@@ -53,6 +54,7 @@ impl Handler {
             Box::new(ViewCommand::new(bot.clone())),
             Box::new(FeatureCommand::new(bot.clone())),
             Box::new(FeedCommand::new(bot.clone())),
+            Box::new(BotInfoCommand::new(bot.clone())),
             Box::new(ActivateFeedsCommand::new(bot)),
         ];
 
