@@ -87,7 +87,7 @@ impl Subcommand for FeedListCommand {
         let Ok(feeds) = get_feeds(&self.bot.db_pool, server_id).await else {
             return Some(CommandResponse::Message(Box::new(move |message| {
                 message.content(
-                    "Your feed couldn't be saved. Contact doinkythederp if this continues."
+                    "Your feed couldn't be saved. Report this in the support server if it continues.."
                         .to_string(),
                 )
             })));

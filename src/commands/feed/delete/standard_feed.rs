@@ -97,7 +97,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                 eprintln!("Failed to delete channel feed: {err}");
                 Some(CommandResponse::Message(Box::new(move |message| {
                     message.content(
-                        "Your feed couldn't be deleted. Contact doinkythederp if this continues."
+                        "Your feed couldn't be deleted. Report this in the support server if it continues."
                             .to_string(),
                     )
                 })))
