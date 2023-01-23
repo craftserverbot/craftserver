@@ -1,7 +1,10 @@
-use std::fmt::{Debug, Display};
-use std::hash::Hash;
-use std::sync::Arc;
-use std::{collections::HashMap, future::Future};
+use std::{
+    collections::HashMap,
+    fmt::{Debug, Display},
+    future::Future,
+    hash::Hash,
+    sync::Arc,
+};
 use thiserror::Error;
 use tokio::sync::{mpsc, RwLock};
 

@@ -1,9 +1,7 @@
-use std::{sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named};
-
-
 
 use serenity::{
     builder::CreateApplicationCommandOption,

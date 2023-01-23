@@ -2,13 +2,9 @@ use super::{Service, ShutdownSignal};
 use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 use async_trait::async_trait;
 use craftserver::{
-    models::UpdateFeed,
+    models::{EditFeed, Guild, UpdateFeed},
     task_pool::{NamedTaskPool, NamedTaskPoolError},
-    DurationExt, Named,
-};
-use craftserver::{
-    models::{EditFeed, Guild},
-    GuildFeature,
+    DurationExt, GuildFeature, Named,
 };
 use elytra_ping::ping_or_timeout;
 use serenity::{
