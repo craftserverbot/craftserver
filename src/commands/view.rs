@@ -1,28 +1,34 @@
 use ansi_term::Style;
 use async_trait::async_trait;
 use craftserver::{CommandOptions, Named, INVALID_REQUEST};
-use elytra_ping::parse::fancy_string::{FancyText, FancyTextComponent};
-use elytra_ping::parse::ServerDescription;
-use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
+use elytra_ping::{
+    parse::{
+        fancy_string::{FancyText, FancyTextComponent},
+        ServerDescription,
+    },
+    ping_or_timeout, PingError, ServerPingInfo,
+};
 use lazy_static::lazy_static;
 use regex::{Captures, Regex};
-use serenity::builder::CreateEmbed;
-use serenity::model::prelude::command::CommandOptionType;
-use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
-use serenity::model::prelude::interaction::InteractionResponseType;
-use serenity::prelude::Context;
-use serenity::utils::Color;
-use serenity::{builder::CreateApplicationCommand, model::prelude::AttachmentType};
+use serenity::{
+    builder::{CreateApplicationCommand, CreateEmbed},
+    model::prelude::{
+        command::CommandOptionType,
+        interaction::{
+            application_command::ApplicationCommandInteraction, InteractionResponseType,
+        },
+        AttachmentType,
+    },
+    prelude::Context,
+    utils::Color,
+};
 use server_mappings::get_pretty_name;
 use std::borrow::Cow;
 use unindent::unindent;
 
-use std::collections::HashMap;
-use std::sync::Arc;
-use std::time::Duration;
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use tokio::sync::Mutex;
-use tokio::time::sleep;
+use tokio::{sync::Mutex, time::sleep};
 
 use crate::Bot;
 

@@ -1,28 +1,29 @@
 pub mod commands;
 pub mod services;
 
-use std::collections::HashMap;
-use std::env;
-use std::sync::Arc;
+use std::{collections::HashMap, env, sync::Arc};
 
-use commands::botinfo::BotInfoCommand;
-use commands::feature::FeatureCommand;
-use commands::feed::FeedCommand;
-use commands::view::ViewCommand;
-use commands::CommandInfo;
+use commands::{
+    botinfo::BotInfoCommand, feature::FeatureCommand, feed::FeedCommand, view::ViewCommand,
+    CommandInfo,
+};
 use craftserver::{create_command_options, get_version_string, map_named, BuildProfile};
-use serenity::async_trait;
-use serenity::builder::CreateApplicationCommands;
-use serenity::model::application::command::Command;
-use serenity::model::application::interaction::{Interaction, InteractionResponseType};
-use serenity::model::gateway::Ready;
-use serenity::model::id::GuildId;
-use serenity::model::prelude::interaction::application_command::ApplicationCommandInteraction;
-use serenity::prelude::*;
-use services::feeds::FeedsService;
-use services::Service;
-use sqlx::postgres::PgPoolOptions;
-use sqlx::{Pool, Postgres};
+use serenity::{
+    async_trait,
+    builder::CreateApplicationCommands,
+    model::{
+        application::{
+            command::Command,
+            interaction::{Interaction, InteractionResponseType},
+        },
+        gateway::Ready,
+        id::GuildId,
+        prelude::interaction::application_command::ApplicationCommandInteraction,
+    },
+    prelude::*,
+};
+use services::{feeds::FeedsService, Service};
+use sqlx::{postgres::PgPoolOptions, Pool, Postgres};
 use tokio::sync::RwLock;
 
 use crate::commands::CommandResponse;
