@@ -40,11 +40,13 @@ impl Named for FeedsService {
 #[async_trait]
 impl Service for FeedsService {
     async fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
+        let guilds_with_feeds = Guild::all_ids(&self.db_pool).await?;
         let guilds: Vec<i64> = ctx
             .cache
             .guilds()
             .into_iter()
             .map(|guild| guild.0.to_i64())
+            .filter(|guild| guilds_with_feeds.contains(guild))
             .collect();
 
         println!("info: starting feed workers for {} guilds", guilds.len());
