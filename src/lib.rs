@@ -2,6 +2,7 @@ use lazy_static::lazy_static;
 use serenity::{
     model::prelude::interaction::application_command::CommandDataOption, prelude::RwLock,
 };
+use sqlx::PgPool;
 use std::{collections::HashMap, str::FromStr, sync::Arc, time::Duration};
 use strum_macros::{AsRefStr, Display, EnumIter, EnumMessage, EnumString, EnumVariantNames};
 
@@ -120,4 +121,24 @@ pub fn get_version_string() -> String {
         versions.elytra_ping,
         versions.server_mappings
     )
+}
+
+pub trait AsI64 {
+    fn to_i64(self) -> i64;
+}
+
+impl AsI64 for u64 {
+    fn to_i64(self) -> i64 {
+        self.try_into().expect("too big to cast to i64")
+    }
+}
+
+pub trait AsU64 {
+    fn to_u64(self) -> u64;
+}
+
+impl AsU64 for i64 {
+    fn to_u64(self) -> u64 {
+        self.try_into().expect("cannot cast negative to u64")
+    }
 }

@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use craftserver::{
     models::{EditFeed, Guild, UpdateFeed},
     task_pool::{NamedTaskPool, NamedTaskPoolError},
-    DurationExt, GuildFeature, Named,
+    AsI64, DurationExt, GuildFeature, Named,
 };
 use elytra_ping::ping_or_timeout;
 use serenity::{
@@ -40,7 +40,14 @@ impl Named for FeedsService {
 #[async_trait]
 impl Service for FeedsService {
     async fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
-        let guilds = Guild::all_ids(&self.db_pool).await?;
+        let guilds: Vec<i64> = ctx
+            .cache
+            .guilds()
+            .into_iter()
+            .map(|guild| guild.0.to_i64())
+            .collect();
+
+        println!("info: starting feed workers for {} guilds", guilds.len());
 
         self.running = true;
 
