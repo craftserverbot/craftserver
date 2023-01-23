@@ -1,11 +1,13 @@
-use std::sync::Arc;
+use std::{env, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{get_version_string, CommandOptions, Named};
 use rand::seq::SliceRandom;
 use serenity::{
     builder::CreateApplicationCommand,
-    model::prelude::interaction::application_command::ApplicationCommandInteraction,
+    model::prelude::{
+        component::ButtonStyle, interaction::application_command::ApplicationCommandInteraction,
+    },
     prelude::Context,
 };
 
@@ -60,7 +62,22 @@ impl CommandInfo for BotInfoCommand {
                 embed.title("CraftServer").description("CraftServer is an experimental bot for viewing the status of any public Minecraft: Java Edition server. Use the `/view` command to ping a server.")
                     .field("Version Info", get_version_string(), false)
                     .footer(|footer| footer.text(format!("Fun fact: {}", SPLASHES.choose(&mut rand::thread_rng()).unwrap())))
-            })
+            });
+
+            if let Ok(support_server) = env::var("SUPPORT_SERVER") {
+                message.components(|components| {
+                    components.create_action_row(|action_row| {
+                        action_row.create_button(|button| {
+                            button
+                                .label("Support Server")
+                                .url(support_server)
+                                .style(ButtonStyle::Link)
+                        })
+                    })
+                });
+            }
+
+            message
         })))
     }
 }
