@@ -412,7 +412,7 @@ dependencies = [
 [[package]]
 name = "elytra-ping"
 version = "1.0.0"
-source = "git+https://github.com/doinkythederp/elytra-ping.git#b0ad333b4f56e7a4a7096edafb9b7e468a783c9a"
+source = "git+https://github.com/craftserverbot/elytra-ping.git#b0ad333b4f56e7a4a7096edafb9b7e468a783c9a"
 dependencies = [
  "bytes",
  "mc-varint",
