@@ -97,7 +97,7 @@ impl EventHandler for Handler {
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
         match interaction {
             Interaction::ApplicationCommand(interaction) => {
-                println!("Received command interaction: {:#?}", interaction);
+                println!("Received command interaction: /{}", interaction.data.name);
 
                 let bot = Arc::clone(&self.bot);
 
@@ -186,6 +186,13 @@ impl EventHandler for Handler {
             if BuildProfile::get() == BuildProfile::Developer {
                 let guild_id = guild_id.expect("GUILD_ID must be set in developer mode");
                 let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
+
+                println!("note: deleting all global-level commands");
+                Command::set_global_application_commands(&ctx.http, |commands_builder| {
+                    commands_builder
+                })
+                .await
+                .unwrap();
 
                 let commands = guild_id
                     .set_application_commands(&ctx.http, |commands_builder| {
