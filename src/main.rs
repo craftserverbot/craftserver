@@ -7,7 +7,7 @@ use commands::{
     botinfo::BotInfoCommand, feature::FeatureCommand, feed::FeedCommand, view::ViewCommand,
     CommandInfo,
 };
-use craftserver::{create_command_options, get_version_string, map_named, BuildProfile};
+use craftserver::{create_command_options, get_version_string, map_named, AsI64, BuildProfile};
 use serenity::{
     async_trait,
     builder::CreateApplicationCommands,
@@ -18,7 +18,10 @@ use serenity::{
         },
         gateway::Ready,
         id::GuildId,
-        prelude::interaction::application_command::ApplicationCommandInteraction,
+        prelude::{
+            interaction::application_command::ApplicationCommandInteraction, Guild,
+            UnavailableGuild,
+        },
     },
     prelude::*,
 };
@@ -240,6 +243,34 @@ impl EventHandler for Handler {
                 };
             }
         }
+    }
+
+    async fn guild_create(&self, ctx: Context, guild: Guild, is_new: bool) {
+        if is_new {
+            println!("info: joined guild {} (id = {})", guild.name, guild.id);
+        }
+        let services = self.bot.services.read().await;
+        let mut status_feeds = services.status_feed.write().await;
+        status_feeds
+            .spawn_guild_worker(ctx.http, guild.id.0.to_i64())
+            .await;
+    }
+
+    async fn guild_delete(
+        &self,
+        _ctx: Context,
+        incomplete: UnavailableGuild,
+        _full: Option<Guild>,
+    ) {
+        println!(
+            "info: a guild has become unavailable (id = {})",
+            incomplete.id
+        );
+        let services = self.bot.services.read().await;
+        let mut status_feeds = services.status_feed.write().await;
+        let _result = status_feeds
+            .disable_guild_worker(incomplete.id.0.to_i64())
+            .await;
     }
 }
 

@@ -2,7 +2,6 @@ use lazy_static::lazy_static;
 use serenity::{
     model::prelude::interaction::application_command::CommandDataOption, prelude::RwLock,
 };
-use sqlx::PgPool;
 use std::{collections::HashMap, str::FromStr, sync::Arc, time::Duration};
 use strum_macros::{AsRefStr, Display, EnumIter, EnumMessage, EnumString, EnumVariantNames};
 
