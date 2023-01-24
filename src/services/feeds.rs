@@ -2,7 +2,7 @@ use super::{Service, ShutdownSignal};
 use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 use async_trait::async_trait;
 use craftserver::{
-    models::{EditFeed, Guild, UpdateFeed},
+    models::{EditFeed, Guild, StandardFeed},
     task_pool::{NamedTaskPool, NamedTaskPoolError},
     AsI64, AsU64, DurationExt, Named,
 };
@@ -116,7 +116,7 @@ impl FeedsService {
                         _ => break,
                     }
 
-                    let standard_feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
+                    let standard_feeds = StandardFeed::all_from_guild(&db_pool, guild).await;
                     match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
@@ -144,7 +144,7 @@ impl FeedsService {
                                     }
                                 }
 
-                                if let Err(err) = query!("update update_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, feed.ip, feed.port, feed.channel_id).execute(&db_pool).await {
+                                if let Err(err) = query!("update standard_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, feed.ip, feed.port, feed.channel_id).execute(&db_pool).await {
                                     eprint!("ERROR - failed to update the last seen data for an update feed in guild {}: {}", guild, err);
                                 };
 

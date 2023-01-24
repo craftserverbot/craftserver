@@ -120,7 +120,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let message_id: i64 = message.id.0.try_into().expect("id too big to store");
 
         let query_result = query!(
-            "insert into message_status_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);",
+            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);",
             address,
             port,
             channel_id_number,

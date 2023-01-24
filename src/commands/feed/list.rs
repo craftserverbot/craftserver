@@ -150,14 +150,14 @@ async fn get_feeds(db_pool: &PgPool, server_id: i64) -> sqlx::Result<FeedsInfo> 
     Ok(FeedsInfo {
         standard: query_as!(
             PartialFeed,
-            "select ip, port, channel_id from update_feeds where guild_id = $1;",
+            "select ip, port, channel_id from standard_feeds where guild_id = $1;",
             server_id
         )
         .fetch_all(db_pool)
         .await?,
         edit: query_as!(
             PartialFeed,
-            "select ip, port, channel_id from message_status_feeds where guild_id = $1;",
+            "select ip, port, channel_id from edit_feeds where guild_id = $1;",
             server_id
         )
         .fetch_all(db_pool)

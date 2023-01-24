@@ -135,7 +135,7 @@ impl Subcommand for FeedDeleteAllCommand {
         if style != Some(FeedStyle::Standard) {
             num_affected += delete_all_feeds(
                 &self.bot.db_pool,
-                "update_feeds",
+                "standard_feeds",
                 server_id,
                 channel_id,
                 address_info,
@@ -146,7 +146,7 @@ impl Subcommand for FeedDeleteAllCommand {
         if style != Some(FeedStyle::Edit) {
             num_affected += delete_all_feeds(
                 &self.bot.db_pool,
-                "message_status_feeds",
+                "edit_feeds",
                 server_id,
                 channel_id,
                 address_info,

@@ -94,7 +94,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
         let port: i32 = port.into();
 
         let query_result = query!(
-            "insert into update_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);",
+            "insert into standard_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);",
             address,
             port,
             channel_id,

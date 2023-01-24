@@ -1,7 +1,7 @@
 use sqlx::{query, query_as, PgPool};
 
 #[derive(Debug)]
-pub struct UpdateFeed {
+pub struct StandardFeed {
     pub ip: String,
     pub port: i32,
     pub channel_id: i64,
@@ -9,21 +9,21 @@ pub struct UpdateFeed {
     pub last_data_hash: Option<String>,
 }
 
-impl UpdateFeed {
+impl StandardFeed {
     pub async fn all_from_guild(
         db_pool: &PgPool,
         guild_id: i64,
-    ) -> Result<Vec<UpdateFeed>, sqlx::Error> {
+    ) -> Result<Vec<StandardFeed>, sqlx::Error> {
         query_as!(
-            UpdateFeed,
-            "select * from update_feeds where guild_id = $1;",
+            StandardFeed,
+            "select * from standard_feeds where guild_id = $1;",
             guild_id
         )
         .fetch_all(db_pool)
         .await
     }
     pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
-        query!("select distinct (guild_id) from update_feeds;")
+        query!("select distinct (guild_id) from standard_feeds;")
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
@@ -46,14 +46,14 @@ impl EditFeed {
     ) -> Result<Vec<EditFeed>, sqlx::Error> {
         query_as!(
             EditFeed,
-            "select * from message_status_feeds where guild_id = $1;",
+            "select * from edit_feeds where guild_id = $1;",
             guild_id
         )
         .fetch_all(db_pool)
         .await
     }
     pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
-        query!("select distinct (guild_id) from message_status_feeds;")
+        query!("select distinct (guild_id) from edit_feeds;")
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())

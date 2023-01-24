@@ -83,7 +83,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
             .expect("id too big to store");
 
         let query_result = query!(
-            "delete from update_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
+            "delete from standard_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
             address,
             port,
             channel_id,
@@ -143,7 +143,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                 .expect("id too big to store");
 
             let all_feeds: Vec<FeedIdentity> = query!(
-                "select ip, port, channel_id from update_feeds where guild_id = $1;",
+                "select ip, port, channel_id from standard_feeds where guild_id = $1;",
                 server_id
             )
             .fetch_all(&self.bot.db_pool)
