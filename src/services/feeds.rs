@@ -142,7 +142,6 @@ impl FeedsService {
                                 let hash = hasher.finish().to_string();
 
                                 if let Some(last_data_hash) = feed.last_data_hash {
-                                    // where fmt?
                                     if hash == last_data_hash {
                                         continue;
                                     }
