@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use craftserver::{
     models::{EditFeed, Guild, UpdateFeed},
     task_pool::{NamedTaskPool, NamedTaskPoolError},
-    AsI64, AsU64, DurationExt, GuildFeature, Named,
+    AsI64, AsU64, DurationExt, Named,
 };
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use hashers::fx_hash::FxHasher64;
@@ -98,13 +98,13 @@ impl FeedsService {
                 loop {
                     sleep_until(next_tick.into()).await;
 
-                let Ok(guild_info) = query_as!(Guild, "select * from guilds where id = $1;", guild)
-                    .fetch_one(&db_pool)
-                    .await else {
-                        eprintln!("ERROR: Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database.");
-                        eprintln!("{}", Backtrace::capture());
-                        return;
-                    };
+                    let Ok(guild_info) = query_as!(Guild, "select * from guilds where id = $1;", guild)
+                        .fetch_one(&db_pool)
+                        .await else {
+                            eprintln!("ERROR: Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database.");
+                            eprintln!("{}", Backtrace::capture());
+                            return;
+                        };
 
                     let tick_duration = Duration::from_mins(guild_info.feed_refresh_mins.try_into().expect("feed refresh time is negative"));
                     next_tick += tick_duration;
@@ -116,10 +116,7 @@ impl FeedsService {
                         _ => break,
                     }
 
-                    let disabled_features: Vec<GuildFeature> = guild_info.get_disabled_features(&db_pool).await;
-
-                    if !disabled_features.contains(&GuildFeature::StandardFeeds) {
-                        let standard_feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
+                    let standard_feeds = UpdateFeed::all_from_guild(&db_pool, guild).await;
                     match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
@@ -170,10 +167,9 @@ impl FeedsService {
                             eprintln!("Failed to load standard feeds for server {guild}: {err}");
                         }
                     };
-                    }
 
-                    if !disabled_features.contains(&GuildFeature::EditFeeds) {
-                        let edit_feeds = EditFeed::all_from_guild(&db_pool, guild).await;
+
+                    let edit_feeds = EditFeed::all_from_guild(&db_pool, guild).await;
                     match edit_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
@@ -213,7 +209,7 @@ impl FeedsService {
                             eprintln!("Failed to load edit feeds for server {guild}: {err}");
                         }
                     };
-                    }
+
                 }
             })
             .await

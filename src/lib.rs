@@ -60,15 +60,6 @@ where
     named_value_map
 }
 
-#[derive(Display, EnumString, PartialEq, Eq, EnumMessage, EnumIter)]
-#[strum(serialize_all = "kebab-case")]
-pub enum GuildFeature {
-    #[strum(message = "standard-style feeds")]
-    StandardFeeds,
-    #[strum(message = "edit-style feeds")]
-    EditFeeds,
-}
-
 #[derive(Debug, EnumString, AsRefStr, EnumVariantNames, Copy, Clone, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 pub enum BuildProfile {

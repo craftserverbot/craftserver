@@ -16,7 +16,6 @@ use serenity::{
 use crate::Bot;
 
 pub mod botinfo;
-pub mod feature;
 pub mod feed;
 pub mod view;
 

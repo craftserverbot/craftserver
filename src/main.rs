@@ -3,10 +3,7 @@ pub mod services;
 
 use std::{collections::HashMap, env, sync::Arc};
 
-use commands::{
-    botinfo::BotInfoCommand, feature::FeatureCommand, feed::FeedCommand, view::ViewCommand,
-    CommandInfo,
-};
+use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{create_command_options, get_version_string, map_named, AsI64, BuildProfile};
 use serenity::{
     async_trait,
@@ -53,7 +50,6 @@ impl Handler {
     fn get_commands(bot: Arc<Bot>) -> Commands {
         let services: Vec<Box<dyn CommandInfo>> = vec![
             Box::new(ViewCommand::new(bot.clone())),
-            Box::new(FeatureCommand::new(bot.clone())),
             Box::new(FeedCommand::new(bot.clone())),
             Box::new(BotInfoCommand::new(bot)),
         ];
