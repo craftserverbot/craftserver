@@ -55,7 +55,7 @@ impl Subcommand for FeedDeleteAllCommand {
         command
             .name(NAME)
             .kind(CommandOptionType::SubCommand)
-            .description("Delete an edit-style status feed in a channel")
+            .description("Delete many status feeds, with optional filters")
             .create_sub_option(|option| {
                 option
                     .name("address")
