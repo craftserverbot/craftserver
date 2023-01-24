@@ -14,7 +14,7 @@ use serenity::{
     model::prelude::{AttachmentType, ChannelId},
     prelude::Context,
 };
-use sqlx::{query_as, PgPool};
+use sqlx::{query, query_as, PgPool};
 use std::{
     backtrace::Backtrace,
     error::Error,
@@ -135,20 +135,22 @@ impl FeedsService {
                                 )
                                 .await;
 
-                                if let Ok(ref ping) = ping {
-                                    if let Some(last_data_hash) = feed.last_data_hash {
-                                    // this is literally just the `std::collections::hashmap` hasher but extracted
-                                    // to prevent `std` updates from breaking the bot
-                                    let mut hasher = FxHasher64::default();
-                                    ping.0.hash(&mut hasher);
-                                    let hash = hasher.finish().to_string();
+                                // this is literally just the `std::collections::hashmap` hasher but extracted
+                                // to prevent `std` updates from breaking the bot
+                                let mut hasher = FxHasher64::default();
+                                ping.as_ref().ok().map(|ping| &ping.0).hash(&mut hasher);
+                                let hash = hasher.finish().to_string();
 
+                                if let Some(last_data_hash) = feed.last_data_hash {
+                                    // where fmt?
                                     if hash == last_data_hash {
-                                        println!("skipping a feed in guild {} because the last info was exactly the same", guild);
                                         continue;
                                     }
-                                    }
                                 }
+
+                                if let Err(err) = query!("update update_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, feed.ip, feed.port, feed.channel_id).execute(&db_pool).await {
+                                    eprint!("ERROR - failed to update the last seen data for an update feed in guild {}: {}", guild, err);
+                                };
 
                                 let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
                                 if let Err(err) = channel_id
@@ -161,6 +163,7 @@ impl FeedsService {
                                     .await
                                 {
                                     eprintln!("failed to send status feed message: {err}");
+
                                 }
                             }
                         }
