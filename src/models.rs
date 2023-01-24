@@ -8,6 +8,7 @@ pub struct UpdateFeed {
     pub port: i32,
     pub channel_id: i64,
     pub guild_id: i64,
+    pub last_data_hash: Option<String>,
 }
 
 impl UpdateFeed {

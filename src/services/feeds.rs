@@ -4,9 +4,10 @@ use async_trait::async_trait;
 use craftserver::{
     models::{EditFeed, Guild, UpdateFeed},
     task_pool::{NamedTaskPool, NamedTaskPoolError},
-    AsI64, DurationExt, GuildFeature, Named,
+    AsI64, AsU64, DurationExt, GuildFeature, Named,
 };
-use elytra_ping::ping_or_timeout;
+use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
+use hashers::fx_hash::FxHasher64;
 use serenity::{
     builder::CreateEmbed,
     http::Http,
@@ -17,6 +18,7 @@ use sqlx::{query_as, PgPool};
 use std::{
     backtrace::Backtrace,
     error::Error,
+    hash::{Hash, Hasher},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -121,7 +123,34 @@ impl FeedsService {
                     match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
-                                let (channel_id, image, embed) = build_feed_message(feed.channel_id, feed.ip, feed.port).await;
+                                let channel_id: ChannelId = feed.channel_id.to_u64().into();
+
+                                let ping = ping_or_timeout(
+                                    (
+                                        feed.ip.clone(),
+                                        feed.port.try_into()
+                                            .expect("invalid db data, port value too big"),
+                                    ),
+                                    PING_TIMEOUT,
+                                )
+                                .await;
+
+                                if let Ok(ref ping) = ping {
+                                    if let Some(last_data_hash) = feed.last_data_hash {
+                                    // this is literally just the `std::collections::hashmap` hasher but extracted
+                                    // to prevent `std` updates from breaking the bot
+                                    let mut hasher = FxHasher64::default();
+                                    ping.0.hash(&mut hasher);
+                                    let hash = hasher.finish().to_string();
+
+                                    if hash == last_data_hash {
+                                        println!("skipping a feed in guild {} because the last info was exactly the same", guild);
+                                        continue;
+                                    }
+                                    }
+                                }
+
+                                let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
                                 if let Err(err) = channel_id
                                     .send_message(&http, |mut message| {
                                         if let Some(image) = image {
@@ -149,9 +178,21 @@ impl FeedsService {
                                 let Some(message_id) = feed.message_id else {
                                     continue;
                                 };
-                                let message_id: u64 = message_id.try_into().expect("invalid message id in database");
 
-                                let (channel_id, image, embed) = build_feed_message(feed.channel_id, feed.ip, feed.port).await;
+                                let message_id = message_id.to_u64();
+                                let channel_id: ChannelId = feed.channel_id.to_u64().into();
+
+                                let ping = ping_or_timeout(
+                                    (
+                                        feed.ip.clone(),
+                                        feed.port.try_into()
+                                            .expect("invalid db data, port value too big"),
+                                    ),
+                                    PING_TIMEOUT,
+                                )
+                                .await;
+
+                                let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
                                 if let Err(err) = channel_id
                                     .edit_message(&http, message_id, |mut message| {
                                         if let Some(image) = image {
@@ -189,37 +230,19 @@ impl FeedsService {
     }
 }
 
-async fn build_feed_message(
-    channel_id: i64,
+type EmbedBuilder =
+    Box<dyn for<'b> FnOnce(&'b mut CreateEmbed) -> &'b mut CreateEmbed + std::marker::Send>;
+
+fn create_feed_embed(
+    ping: Result<(ServerPingInfo, Duration), PingError>,
     ip: String,
     port: i32,
-) -> (
-    serenity::model::id::ChannelId,
-    Option<AttachmentType<'static>>,
-    Box<dyn for<'b> FnOnce(&'b mut CreateEmbed) -> &'b mut CreateEmbed + std::marker::Send>,
-) {
-    let channel_id: u64 = channel_id
-        .try_into()
-        .expect("invalid db data, negative channel id");
-    let channel_id: ChannelId = channel_id.into();
-
-    let ping = ping_or_timeout(
-        (
-            ip.clone(),
-            port.try_into()
-                .expect("invalid db data, port value too big"),
-        ),
-        PING_TIMEOUT,
-    )
-    .await;
-
-    let (image, embed) = create_server_info_builder(
+) -> (Option<AttachmentType<'static>>, EmbedBuilder) {
+    create_server_info_builder(
         ping,
         match port {
             25565 => ip,
             _ => format!("{}:{}", ip, port),
         },
-    );
-
-    (channel_id, image, embed)
+    )
 }
