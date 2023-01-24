@@ -1,41 +1,35 @@
 {
   "db": "PostgreSQL",
-  "02596fd0926f04971984fe33e3f6a6b467a041792247455731adf1555b4dc024": {
+  "1faf8505ed965b24db0710e28db90afb35f2ba342ddc405888ab0bd51b643529": {
     "describe": {
       "columns": [
         {
-          "name": "feed_id",
-          "ordinal": 0,
-          "type_info": "Int4"
-        },
-        {
           "name": "ip",
-          "ordinal": 1,
+          "ordinal": 0,
           "type_info": "Text"
         },
         {
           "name": "port",
-          "ordinal": 2,
+          "ordinal": 1,
           "type_info": "Int4"
         },
         {
           "name": "message_id",
-          "ordinal": 3,
+          "ordinal": 2,
           "type_info": "Int8"
         },
         {
           "name": "channel_id",
-          "ordinal": 4,
+          "ordinal": 3,
           "type_info": "Int8"
         },
         {
           "name": "guild_id",
-          "ordinal": 5,
+          "ordinal": 4,
           "type_info": "Int8"
         }
       ],
       "nullable": [
-        false,
         false,
         false,
         true,
@@ -48,39 +42,9 @@
         ]
       }
     },
-    "query": "select * from message_status_feeds where guild_id = $1;"
+    "query": "select * from edit_feeds where guild_id = $1;"
   },
-  "06248dbc0c491e87098e8d1369eec4540422bdf44e02e07091dc622f2209d9f0": {
-    "describe": {
-      "columns": [],
-      "nullable": [],
-      "parameters": {
-        "Left": [
-          "Text",
-          "Int4",
-          "Int8",
-          "Int8"
-        ]
-      }
-    },
-    "query": "insert into update_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);"
-  },
-  "10e619cc4769ee081dcc34b4c71b5396dc2447bbb1ab125511267698ac9559d7": {
-    "describe": {
-      "columns": [],
-      "nullable": [],
-      "parameters": {
-        "Left": [
-          "Text",
-          "Int4",
-          "Int8",
-          "Int8"
-        ]
-      }
-    },
-    "query": "delete from update_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;"
-  },
-  "5547cd5ba5451843fd672bb28cc1a8f16d9be469f8476e20888f7b22affb74de": {
+  "246f74afbae41c714cc883f9f10cd6fb6a8726ddd70c167caff5c99ef7878b56": {
     "describe": {
       "columns": [
         {
@@ -110,13 +74,28 @@
         ]
       }
     },
-    "query": "select ip, port, channel_id from update_feeds where guild_id = $1;"
+    "query": "select ip, port, channel_id from standard_feeds where guild_id = $1;"
   },
-  "86c3169683eb72de78b3af422bfd6952b821e75b3e3b35425ea081a03ed725e6": {
+  "2a55befa3e0385171d95240ea069858d2d4d295fb240d21b96c6adb885cabaca": {
+    "describe": {
+      "columns": [],
+      "nullable": [],
+      "parameters": {
+        "Left": [
+          "Text",
+          "Int4",
+          "Int8",
+          "Int8"
+        ]
+      }
+    },
+    "query": "delete from standard_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;"
+  },
+  "2cce864c660b41408f0c5128ed2f96e6f8f8ea7a47f8a94a513bb01bfacd1c72": {
     "describe": {
       "columns": [
         {
-          "name": "guild_id",
+          "name": "id",
           "ordinal": 0,
           "type_info": "Int8"
         }
@@ -128,9 +107,50 @@
         "Left": []
       }
     },
-    "query": "select distinct (guild_id) from message_status_feeds;"
+    "query": "select (id) from guilds;"
   },
-  "8f5e0862e96ea18f3b7cea8aeb55a6afd6ce5a69abaf4067cd00123d618bb51a": {
+  "4ab2155c8c02b2fd49f627edcd7233c302bcfadbbba16c25c15dac02f307d83d": {
+    "describe": {
+      "columns": [],
+      "nullable": [],
+      "parameters": {
+        "Left": [
+          "Text",
+          "Int4",
+          "Int8",
+          "Int8"
+        ]
+      }
+    },
+    "query": "insert into standard_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);"
+  },
+  "5ef873252b851538cf379706507f9077d18ec2d1d0bc7f27f05fc8ce993fd86a": {
+    "describe": {
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 0,
+          "type_info": "Int8"
+        },
+        {
+          "name": "feed_refresh_mins",
+          "ordinal": 1,
+          "type_info": "Int2"
+        }
+      ],
+      "nullable": [
+        false,
+        false
+      ],
+      "parameters": {
+        "Left": [
+          "Int8"
+        ]
+      }
+    },
+    "query": "select * from guilds where id = $1;"
+  },
+  "6cfc3ef3ccdc670e81f07441e2587285b747a0ae3ecfc73636b17fddbde0e36c": {
     "describe": {
       "columns": [
         {
@@ -160,7 +180,22 @@
         ]
       }
     },
-    "query": "select ip, port, channel_id from message_status_feeds where guild_id = $1;"
+    "query": "select ip, port, channel_id from edit_feeds where guild_id = $1;"
+  },
+  "8c84820a8b736167c35ebdb3ec39a4a3cc7f522296a1b4a70f39286bdac60c0e": {
+    "describe": {
+      "columns": [],
+      "nullable": [],
+      "parameters": {
+        "Left": [
+          "Text",
+          "Int4",
+          "Int8",
+          "Int8"
+        ]
+      }
+    },
+    "query": "delete from edit_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;"
   },
   "92df928d71286e9c3709b1e6675a54eb6376451dfe705c17a1bae2bc7fd0a1ee": {
     "describe": {
@@ -186,7 +221,7 @@
     },
     "query": "select * from guilds;"
   },
-  "c8b4dff4e7cb3e3de5fe8871992fec916313510a318c5040076677b401c69994": {
+  "9826281a1099337e51050fa0ea7f3eaf0d4f50387922a5c2449acbbb4a69d1ac": {
     "describe": {
       "columns": [
         {
@@ -202,9 +237,39 @@
         "Left": []
       }
     },
-    "query": "select distinct (guild_id) from update_feeds;"
+    "query": "select distinct (guild_id) from standard_feeds;"
   },
-  "deffbddc72f40ea38d06a3964e0439a77424e9c32d99a78005b24578af8e2de7": {
+  "9a6acef6512b4a626dac5ac74890d7c785e54c7a67c9ad94f5b46c5be6f35b9b": {
+    "describe": {
+      "columns": [],
+      "nullable": [],
+      "parameters": {
+        "Left": [
+          "Int8"
+        ]
+      }
+    },
+    "query": "insert into guilds (id) values ($1) on conflict do nothing;"
+  },
+  "9d7331c73c6283cc972e73fd45ff42005eeae647409a72de288a8411358f200a": {
+    "describe": {
+      "columns": [
+        {
+          "name": "guild_id",
+          "ordinal": 0,
+          "type_info": "Int8"
+        }
+      ],
+      "nullable": [
+        false
+      ],
+      "parameters": {
+        "Left": []
+      }
+    },
+    "query": "select distinct (guild_id) from edit_feeds;"
+  },
+  "bcd712b4be6791aa87e6452867d8491622176508573743bb898194fb47b9a3cc": {
     "describe": {
       "columns": [],
       "nullable": [],
@@ -218,35 +283,35 @@
         ]
       }
     },
-    "query": "insert into message_status_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);"
+    "query": "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);"
   },
-  "f8e0c8184afa6b63aca4153ce95081428ed3b04921cb75dbcd5f6421c1a6a969": {
+  "c3427e09962f65699b8e18003cfa3f605df5c93b8acdd89170d202061e83a66a": {
     "describe": {
       "columns": [
         {
-          "name": "feed_id",
-          "ordinal": 0,
-          "type_info": "Int4"
-        },
-        {
           "name": "ip",
-          "ordinal": 1,
+          "ordinal": 0,
           "type_info": "Text"
         },
         {
           "name": "port",
-          "ordinal": 2,
+          "ordinal": 1,
           "type_info": "Int4"
         },
         {
           "name": "channel_id",
-          "ordinal": 3,
+          "ordinal": 2,
           "type_info": "Int8"
         },
         {
           "name": "guild_id",
-          "ordinal": 4,
+          "ordinal": 3,
           "type_info": "Int8"
+        },
+        {
+          "name": "last_data_hash",
+          "ordinal": 4,
+          "type_info": "Text"
         }
       ],
       "nullable": [
@@ -254,7 +319,7 @@
         false,
         false,
         false,
-        false
+        true
       ],
       "parameters": {
         "Left": [
@@ -262,6 +327,21 @@
         ]
       }
     },
-    "query": "select * from update_feeds where guild_id = $1;"
+    "query": "select * from standard_feeds where guild_id = $1;"
+  },
+  "cf13bd1097f3b1506315fa48456aa84526070679c0812d54b26438e7960a2594": {
+    "describe": {
+      "columns": [],
+      "nullable": [],
+      "parameters": {
+        "Left": [
+          "Text",
+          "Text",
+          "Int4",
+          "Int8"
+        ]
+      }
+    },
+    "query": "update standard_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;"
   }
 }
