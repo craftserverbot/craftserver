@@ -12,12 +12,16 @@ use serenity::{
 
 use crate::{commands::Subcommand, Bot};
 
-use self::{edit_feed::FeedCreateEditFeedCommand, standard_feed::FeedCreateStandardFeedCommand};
+use self::{
+    edit_feed::FeedCreateEditFeedCommand, standard_feed::FeedCreateStandardFeedCommand,
+    webhook_feed::FeedCreateWebhookFeedCommand,
+};
 
 use super::CommandResponse;
 
 mod edit_feed;
 mod standard_feed;
+mod webhook_feed;
 
 const NAME: &str = "create";
 
@@ -44,7 +48,8 @@ impl Subcommand for FeedCreateCommand {
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
             Box::new(FeedCreateStandardFeedCommand::new(bot.clone())),
-            Box::new(FeedCreateEditFeedCommand::new(bot)),
+            Box::new(FeedCreateEditFeedCommand::new(bot.clone())),
+            Box::new(FeedCreateWebhookFeedCommand::new(bot)),
         ]
     }
 

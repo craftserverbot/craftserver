@@ -10,12 +10,9 @@ pub struct StandardFeed {
 }
 
 impl StandardFeed {
-    pub async fn all_from_guild(
-        db_pool: &PgPool,
-        guild_id: i64,
-    ) -> Result<Vec<StandardFeed>, sqlx::Error> {
+    pub async fn all_from_guild(db_pool: &PgPool, guild_id: i64) -> Result<Vec<Self>, sqlx::Error> {
         query_as!(
-            StandardFeed,
+            Self,
             "select * from standard_feeds where guild_id = $1;",
             guild_id
         )
@@ -40,12 +37,9 @@ pub struct EditFeed {
 }
 
 impl EditFeed {
-    pub async fn all_from_guild(
-        db_pool: &PgPool,
-        guild_id: i64,
-    ) -> Result<Vec<EditFeed>, sqlx::Error> {
+    pub async fn all_from_guild(db_pool: &PgPool, guild_id: i64) -> Result<Vec<Self>, sqlx::Error> {
         query_as!(
-            EditFeed,
+            Self,
             "select * from edit_feeds where guild_id = $1;",
             guild_id
         )
@@ -54,6 +48,34 @@ impl EditFeed {
     }
     pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
         query!("select distinct (guild_id) from edit_feeds;")
+            .fetch_all(db_pool)
+            .await
+            .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
+    }
+}
+
+#[derive(Debug)]
+pub struct WebhookFeed {
+    pub ip: String,
+    pub port: i32,
+    pub webhook_id: i64,
+    pub webhook_token: String,
+    pub guild_id: i64,
+    pub last_data_hash: Option<String>,
+}
+
+impl WebhookFeed {
+    pub async fn all_from_guild(db_pool: &PgPool, guild_id: i64) -> Result<Vec<Self>, sqlx::Error> {
+        query_as!(
+            Self,
+            "select * from webhook_feeds where guild_id = $1;",
+            guild_id
+        )
+        .fetch_all(db_pool)
+        .await
+    }
+    pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
+        query!("select distinct (guild_id) from webhook_feeds;")
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())

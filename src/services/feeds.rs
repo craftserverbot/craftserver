@@ -2,15 +2,17 @@ use super::{Service, ShutdownSignal};
 use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 use async_trait::async_trait;
 use craftserver::{
-    models::{EditFeed, Guild, StandardFeed},
+    models::{EditFeed, Guild, StandardFeed, WebhookFeed},
     task_pool::{NamedTaskPool, NamedTaskPoolError},
     AsI64, AsU64, DurationExt, Named,
 };
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use hashers::fx_hash::FxHasher64;
+use serde_json::{json, Value};
 use serenity::{
-    builder::CreateEmbed,
+    builder::{CreateEmbed, CreateMessage},
     http::Http,
+    json::hashmap_to_json_map,
     model::prelude::{AttachmentType, ChannelId},
     prelude::Context,
 };
@@ -132,11 +134,7 @@ impl FeedsService {
                                 )
                                 .await;
 
-                                // this is literally just the `std::collections::hashmap` hasher but extracted
-                                // to prevent `std` updates from breaking the bot
-                                let mut hasher = FxHasher64::default();
-                                ping.as_ref().ok().map(|ping| &ping.0).hash(&mut hasher);
-                                let hash = hasher.finish().to_string();
+                                let hash = hash_ping_result(&ping);
 
                                 if let Some(last_data_hash) = feed.last_data_hash {
                                     if hash == last_data_hash {
@@ -210,6 +208,55 @@ impl FeedsService {
                         }
                     };
 
+                    let webhook_feeds = WebhookFeed::all_from_guild(&db_pool, guild).await;
+                    match webhook_feeds {
+                        Ok(feeds) => {
+                            for feed in feeds {
+                                let ping = ping_or_timeout(
+                                    (
+                                        feed.ip.clone(),
+                                        feed.port.try_into()
+                                            .expect("invalid db data, port value too big"),
+                                    ),
+                                    PING_TIMEOUT,
+                                )
+                                .await;
+
+                                let hash = hash_ping_result(&ping);
+
+                                if let Some(last_data_hash) = feed.last_data_hash {
+                                    if hash == last_data_hash {
+                                        continue;
+                                    }
+                                }
+
+                                if let Err(err) = query!("update webhook_feeds set last_data_hash = $1 where ip = $2 and port = $3 and webhook_id = $4;", hash, feed.ip, feed.port, feed.webhook_id).execute(&db_pool).await {
+                                    eprint!("ERROR - failed to update the last seen data for a webhook feed in guild {}: {}", guild, err);
+                                };
+
+                                let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
+                                if let Err(err) = send_webhook(
+                                        &http,
+                                        feed.webhook_id.to_u64(),
+                                        &feed.webhook_token,
+                                        |message| {
+                                            if let Some(image) = image {
+                                                message.add_file(image);
+                                            }
+                                            message.embed(embed)
+                                        }
+                                    ).await
+                                {
+                                    eprintln!("failed to send webhook feed message: {err}");
+
+                                }
+                            }
+                        }
+                        Err(err) => {
+                            eprintln!("Failed to load standard feeds for server {guild}: {err}");
+                        }
+                    };
+
                 }
             })
             .await
@@ -243,4 +290,38 @@ fn create_feed_embed(
             _ => format!("{}:{}", ip, port),
         },
     )
+}
+
+fn hash_ping_result(ping: &Result<(ServerPingInfo, Duration), PingError>) -> String {
+    // this is literally just the `std::collections::hashmap` hasher but extracted
+    // to prevent `std` updates from breaking the bot
+    let mut hasher = FxHasher64::default();
+    ping.as_ref().ok().map(|ping| &ping.0).hash(&mut hasher);
+    hasher.finish().to_string()
+}
+
+async fn send_webhook<'a, F>(
+    http: impl AsRef<Http>,
+    webhook_id: u64,
+    token: &str,
+    f: F,
+) -> serenity::Result<()>
+where
+    for<'b> F: FnOnce(&'b mut CreateMessage<'a>) -> &'b mut CreateMessage<'a>,
+{
+    let mut msg = CreateMessage::default();
+    f(&mut msg);
+    let map = hashmap_to_json_map(msg.0);
+
+    if msg.2.is_empty() {
+        http.as_ref()
+            .execute_webhook(webhook_id, token, false, &map)
+            .await?;
+    } else {
+        http.as_ref()
+            .execute_webhook_with_files(webhook_id, token, false, msg.2, &map)
+            .await?;
+    };
+
+    Ok(())
 }

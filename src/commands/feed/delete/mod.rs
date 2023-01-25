@@ -28,6 +28,7 @@ use super::CommandResponse;
 
 mod edit_feed;
 mod standard_feed;
+mod webhook_feed;
 
 const NAME: &str = "delete";
 
