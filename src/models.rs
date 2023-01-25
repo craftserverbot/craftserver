@@ -7,6 +7,7 @@ pub struct StandardFeed {
     pub channel_id: i64,
     pub guild_id: i64,
     pub last_data_hash: Option<String>,
+    pub webhook_id: Option<i64>,
 }
 
 impl StandardFeed {
@@ -37,6 +38,7 @@ pub struct EditFeed {
     pub channel_id: i64,
     pub guild_id: i64,
     pub message_id: Option<i64>,
+    pub webhook_id: Option<i64>,
 }
 
 impl EditFeed {
