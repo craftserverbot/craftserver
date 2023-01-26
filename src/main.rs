@@ -7,7 +7,7 @@ use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, Co
 use craftserver::{create_command_options, get_version_string, map_named, AsI64, BuildProfile};
 use serenity::{
     async_trait,
-    builder::CreateApplicationCommands,
+    builder::{CreateApplicationCommands, CreateAutocompleteResponse},
     model::{
         application::{
             command::Command,
@@ -150,11 +150,23 @@ impl EventHandler for Handler {
                     if let Some(command_info) = command_info {
                         let options = create_command_options(&interaction.data.options);
                         let content = command_info.autocomplete(&ctx, &interaction, options).await;
+
                         if let Some(content) = content {
+                            let mut response = CreateAutocompleteResponse::default();
+                            content(&mut response);
+
                             interaction
-                                .create_autocomplete_response(&ctx.http, content)
+                                .create_autocomplete_response(&ctx.http, |builder| {
+                                    *builder = response.clone();
+                                    builder
+                                })
                                 .await
-                                .expect("failed to respond to autocomplete");
+                                .unwrap_or_else(|err| {
+                                    panic!(
+                                        "failed to respond to autocomplete: {}, data: {:?}",
+                                        err, response
+                                    )
+                                });
                         }
                     }
                 });
