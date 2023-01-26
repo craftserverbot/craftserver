@@ -1,5 +1,7 @@
 use sqlx::{query, query_as, PgPool};
 
+use crate::feed_utils::FeedIdentity;
+
 #[derive(Debug)]
 pub struct StandardFeed {
     pub ip: String,
@@ -7,15 +9,13 @@ pub struct StandardFeed {
     pub channel_id: i64,
     pub guild_id: i64,
     pub last_data_hash: Option<String>,
+    pub webhook_id: Option<i64>,
 }
 
 impl StandardFeed {
-    pub async fn all_from_guild(
-        db_pool: &PgPool,
-        guild_id: i64,
-    ) -> Result<Vec<StandardFeed>, sqlx::Error> {
+    pub async fn all_from_guild(db_pool: &PgPool, guild_id: i64) -> Result<Vec<Self>, sqlx::Error> {
         query_as!(
-            StandardFeed,
+            Self,
             "select * from standard_feeds where guild_id = $1;",
             guild_id
         )
@@ -28,6 +28,17 @@ impl StandardFeed {
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
     }
+    pub async fn get(db_pool: &PgPool, identity: FeedIdentity) -> sqlx::Result<Self> {
+        query_as!(
+            Self,
+            "select * from standard_feeds where ip = $1 and port = $2 and channel_id = $3;",
+            identity.address,
+            identity.port,
+            identity.channel_id
+        )
+        .fetch_one(db_pool)
+        .await
+    }
 }
 
 #[derive(Debug)]
@@ -37,6 +48,7 @@ pub struct EditFeed {
     pub channel_id: i64,
     pub guild_id: i64,
     pub message_id: Option<i64>,
+    pub webhook_id: Option<i64>,
 }
 
 impl EditFeed {
@@ -45,7 +57,7 @@ impl EditFeed {
         guild_id: i64,
     ) -> Result<Vec<EditFeed>, sqlx::Error> {
         query_as!(
-            EditFeed,
+            Self,
             "select * from edit_feeds where guild_id = $1;",
             guild_id
         )
@@ -57,6 +69,17 @@ impl EditFeed {
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
+    }
+    pub async fn get(db_pool: &PgPool, identity: FeedIdentity) -> sqlx::Result<Self> {
+        query_as!(
+            Self,
+            "select * from edit_feeds where ip = $1 and port = $2 and channel_id = $3;",
+            identity.address,
+            identity.port,
+            identity.channel_id
+        )
+        .fetch_one(db_pool)
+        .await
     }
 }
 
