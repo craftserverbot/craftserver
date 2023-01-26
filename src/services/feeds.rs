@@ -6,12 +6,21 @@ use craftserver::{
     task_pool::{NamedTaskPool, NamedTaskPoolError},
     AsI64, AsU64, DurationExt, Named,
 };
+use dashmap::DashMap;
 use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use hashers::fx_hash::FxHasher64;
+use once_cell::sync::OnceCell;
+use serde_json::to_value;
 use serenity::{
-    builder::CreateEmbed,
-    http::Http,
-    model::prelude::{AttachmentType, ChannelId},
+    builder::{CreateEmbed, CreateMessage, EditMessage},
+    http::{
+        multipart::Multipart,
+        request::{Request, RequestBuilder},
+        routing::RouteInfo,
+        Http,
+    },
+    json::hashmap_to_json_map,
+    model::prelude::{AttachmentType, ChannelId, Message},
     prelude::Context,
 };
 use sqlx::{query, query_as, PgPool};
@@ -29,6 +38,21 @@ pub struct FeedsService {
     db_pool: PgPool,
     tasks: NamedTaskPool<i64, ShutdownSignal>,
     running: bool,
+}
+
+pub static WEBHOOK_TOKEN_CACHE: OnceCell<DashMap<i64, String>> = OnceCell::new();
+
+async fn get_webhook_token(http: impl AsRef<Http>, id: i64) -> Option<String> {
+    let cache = WEBHOOK_TOKEN_CACHE.get_or_init(DashMap::new);
+    match cache.get(&id) {
+        Some(token) => Some(token.to_owned()),
+        None => http
+            .as_ref()
+            .get_webhook(id.to_u64())
+            .await
+            .ok()
+            .and_then(|webhook| webhook.token),
+    }
 }
 
 pub const NAME: &str = "status-feeds";
@@ -149,8 +173,21 @@ impl FeedsService {
                                 };
 
                                 let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
-                                if let Err(err) = channel_id
-                                    .send_message(&http, |mut message| {
+
+                                if let Some(webhook_id) = feed.webhook_id {
+                                    let token = get_webhook_token(&http, webhook_id).await;
+                                    if let Some(token) = token {
+                                        if let Err(err) = send_webhook(&http, webhook_id.to_u64(), &token, |mut message: &mut CreateMessage| {
+                                            if let Some(image) = image {
+                                                message = message.add_file(image);
+                                            }
+                                            message.embed(embed)
+                                        }).await {
+                                            eprintln!("failed to send webhook status feed message: {err}");
+                                        }
+                                    }
+                                } else if let Err(err) = channel_id
+                                    .send_message(&http, |mut message: &mut CreateMessage| {
                                         if let Some(image) = image {
                                             message = message.add_file(image);
                                         }
@@ -191,7 +228,21 @@ impl FeedsService {
                                 .await;
 
                                 let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
-                                if let Err(err) = channel_id
+
+                                if let Some(webhook_id) = feed.webhook_id {
+                                    let token = get_webhook_token(&http, webhook_id).await;
+                                    if let Some(token) = token {
+                                        if let Err(err) = edit_webhook(&http, webhook_id.to_u64(), &token, message_id, |mut message| {
+                                            if let Some(image) = image {
+                                                message.0.remove("attachments");
+                                                message = message.attachment(image);
+                                            }
+                                            message.embed(embed)
+                                        }).await {
+                                            eprintln!("failed to send webhook status feed message: {err}");
+                                        }
+                                    }
+                                } else if let Err(err) = channel_id
                                     .edit_message(&http, message_id, |mut message| {
                                         if let Some(image) = image {
                                             message.0.remove("attachments");
@@ -231,7 +282,7 @@ impl FeedsService {
 type EmbedBuilder =
     Box<dyn for<'b> FnOnce(&'b mut CreateEmbed) -> &'b mut CreateEmbed + std::marker::Send>;
 
-fn create_feed_embed(
+pub fn create_feed_embed(
     ping: Result<(ServerPingInfo, Duration), PingError>,
     ip: String,
     port: i32,
@@ -243,4 +294,66 @@ fn create_feed_embed(
             _ => format!("{}:{}", ip, port),
         },
     )
+}
+
+pub async fn send_webhook<'a, F>(
+    http: impl AsRef<Http>,
+    webhook_id: u64,
+    token: &str,
+    f: F,
+) -> serenity::Result<Message>
+where
+    for<'b> F: FnOnce(&'b mut CreateMessage<'a>) -> &'b mut CreateMessage<'a>,
+{
+    let mut msg = CreateMessage::default();
+    f(&mut msg);
+    let map = hashmap_to_json_map(msg.0);
+
+    let message = if msg.2.is_empty() {
+        http.as_ref()
+            .execute_webhook(webhook_id, token, true, &map)
+            .await?
+    } else {
+        http.as_ref()
+            .execute_webhook_with_files(webhook_id, token, true, msg.2, &map)
+            .await?
+    }
+    .unwrap();
+
+    Ok(message)
+}
+
+async fn edit_webhook<'a, F>(
+    http: impl AsRef<Http>,
+    webhook_id: u64,
+    token: &str,
+    message_id: u64,
+    f: F,
+) -> serenity::Result<()>
+where
+    for<'b> F: FnOnce(&'b mut EditMessage<'a>) -> &'b mut EditMessage<'a>,
+{
+    let mut msg = EditMessage::default();
+    f(&mut msg);
+    let map = hashmap_to_json_map(msg.0);
+
+    if msg.1.is_empty() {
+        http.as_ref()
+            .edit_webhook_message(webhook_id, token, message_id, &map)
+            .await?;
+    } else {
+        let mut request = RequestBuilder::new(RouteInfo::EditWebhookMessage {
+            token,
+            webhook_id,
+            message_id,
+        });
+        request.multipart(Some(Multipart {
+            files: msg.1.into_iter().map(Into::into).collect(),
+            payload_json: Some(to_value(map)?),
+            fields: vec![],
+        }));
+        http.as_ref().fire::<Message>(request.build()).await?;
+    };
+
+    Ok(())
 }

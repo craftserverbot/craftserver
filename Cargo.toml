@@ -48,6 +48,8 @@ ansi_term = "0.12.1"
 unindent = "0.1.11"
 rand = "0.8.5"
 hashers = "1.0.1"
+dashmap = "5.4.0"
+once_cell = "1.17.0"
 
 [build-dependencies]
 cargo-lock = "8.0.3"

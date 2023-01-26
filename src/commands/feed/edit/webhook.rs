@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{hash::Hash, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
@@ -7,11 +7,13 @@ use craftserver::{
     AsI64, AsU64, CommandOptions, Named,
 };
 
+use elytra_ping::ping_or_timeout;
 use futures::join;
+use hashers::fx_hash::FxHasher64;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{
-    builder::CreateApplicationCommandOption,
+    builder::{CreateApplicationCommandOption, CreateMessage},
     model::prelude::{
         command::CommandOptionType,
         interaction::{
@@ -25,7 +27,8 @@ use serenity::{
 use sqlx::{query, query_as, QueryBuilder};
 
 use crate::{
-    commands::{AutocompleteResponse, Subcommand},
+    commands::{view::PING_TIMEOUT, AutocompleteResponse, Subcommand},
+    services::feeds::{create_feed_embed, send_webhook, WEBHOOK_TOKEN_CACHE},
     Bot,
 };
 
@@ -158,7 +161,7 @@ impl Subcommand for FeedEditWebhookCommand {
         let db_pool = self.bot.db_pool.clone();
         let interaction = interaction.clone();
         tokio::spawn(async move {
-            let webhook_id = {
+            let webhook = {
                 if use_webhooks {
                     let mut address_string = feed.address.clone();
                     utf8_truncate(&mut address_string, 50);
@@ -174,10 +177,48 @@ impl Subcommand for FeedEditWebhookCommand {
                         )
                         .await
                         .expect("failed to create webhook");
-                    Some(webhook.id.0.to_i64())
+                    Some(webhook)
                 } else {
                     None
                 }
+            };
+
+            let message_id = if feed.is_edit_feed {
+                if let Some(ref webhook) = webhook {
+                    let ping = ping_or_timeout(
+                        (
+                            feed.address.clone(),
+                            feed.port
+                                .try_into()
+                                .expect("invalid db data, port value too big"),
+                        ),
+                        PING_TIMEOUT,
+                    )
+                    .await;
+
+                    let (image, embed) = create_feed_embed(ping, feed.address.clone(), feed.port);
+
+                    let message = send_webhook(
+                        &http,
+                        webhook.id.0,
+                        webhook.token.as_ref().unwrap(),
+                        |mut message: &mut CreateMessage| {
+                            if let Some(image) = image {
+                                message = message.add_file(image);
+                            }
+                            message.embed(embed)
+                        },
+                    )
+                    .await
+                    .unwrap();
+
+                    Some(message.id)
+                } else {
+                    // might want to delete old webhook here at some point
+                    None
+                }
+            } else {
+                None
             };
 
             let mut query = QueryBuilder::new("update ");
@@ -187,7 +228,11 @@ impl Subcommand for FeedEditWebhookCommand {
                 "standard_feeds"
             });
             query.push(" set webhook_id = ");
-            query.push_bind(webhook_id);
+            query.push_bind(webhook.map(|webhook| webhook.id.0.to_i64()));
+            if let Some(message_id) = message_id {
+                query.push(", message_id = ");
+                query.push_bind(message_id.0.to_i64());
+            }
             query.push(" where ip = ");
             query.push_bind(feed.address);
             query.push(" and port = ");
