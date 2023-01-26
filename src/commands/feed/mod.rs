@@ -18,7 +18,7 @@ use crate::Bot;
 
 use self::{
     create::FeedCreateCommand, delete::FeedDeleteCommand, delete_all::FeedDeleteAllCommand,
-    edit::FeedEditCommand, list::FeedListCommand,
+    edit::FeedEditCommand, list::FeedListCommand, resend::FeedResendCommand,
 };
 
 use super::{AutocompleteResponse, CommandInfo, CommandResponse, Subcommand};
@@ -28,6 +28,7 @@ mod delete;
 mod delete_all;
 mod edit;
 mod list;
+mod resend;
 
 const NAME: &str = "feed";
 
@@ -57,6 +58,7 @@ impl CommandInfo for FeedCommand {
             Box::new(FeedDeleteCommand::new(bot.clone())),
             Box::new(FeedDeleteAllCommand::new(bot.clone())),
             Box::new(FeedEditCommand::new(bot.clone())),
+            Box::new(FeedResendCommand::new(bot.clone())),
             Box::new(FeedListCommand::new(bot)),
         ]
     }

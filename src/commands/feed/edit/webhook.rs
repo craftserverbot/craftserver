@@ -2,7 +2,7 @@ use std::{hash::Hash, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, FeedInfo},
+    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, FeedInfo, SpecificFeedIdentity},
     models::StandardFeed,
     AsI64, AsU64, CommandOptions, Named,
 };
@@ -34,27 +34,6 @@ use crate::{
 };
 
 use super::CommandResponse;
-
-#[derive(Serialize, Deserialize, Debug)]
-struct SpecificFeedIdentity {
-    pub is_edit_feed: bool,
-    pub webhook_id: Option<i64>,
-    pub address: String,
-    /* : */ pub port: i32,
-    /* in */ pub channel_id: i64,
-}
-
-impl FeedInfo for SpecificFeedIdentity {
-    fn address(&self) -> &str {
-        &self.address
-    }
-    fn channel_id(&self) -> i64 {
-        self.channel_id
-    }
-    fn port(&self) -> i32 {
-        self.port
-    }
-}
 
 const NAME: &str = "webhook";
 
@@ -329,18 +308,6 @@ impl Subcommand for FeedEditWebhookCommand {
                 .0
                 .try_into()
                 .expect("id too big to store");
-
-            /*
-            create table x ( x int );
-            create table y ( x int );
-
-            insert into x values (1);
-            insert into x values (2);
-            insert into y values (3);
-            insert into y values (4);
-
-            select x, 'x' as tag from x union select x, 'y' as tag from y
-            */
 
             let all_feeds: Vec<SpecificFeedIdentity> = query_as!(
                 SpecificFeedIdentity,

@@ -33,7 +33,32 @@ impl FeedInfo for FeedIdentity {
     }
 }
 
-async fn get_feed_name(feed: &impl FeedInfo, http: Arc<Http>, cache: Arc<Cache>) -> Option<String> {
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SpecificFeedIdentity {
+    pub is_edit_feed: bool,
+    pub webhook_id: Option<i64>,
+    pub address: String,
+    /* : */ pub port: i32,
+    /* in */ pub channel_id: i64,
+}
+
+impl FeedInfo for SpecificFeedIdentity {
+    fn address(&self) -> &str {
+        &self.address
+    }
+    fn channel_id(&self) -> i64 {
+        self.channel_id
+    }
+    fn port(&self) -> i32 {
+        self.port
+    }
+}
+
+async fn get_feed_name<T>(
+    feed: &impl FeedInfo,
+    http: Arc<Http>,
+    cache: Arc<Cache>,
+) -> Option<String> {
     let channel_id = feed.channel_id().to_u64();
     let channel = match cache.as_ref().guild_channel(channel_id) {
         Some(channel) => channel,
@@ -54,9 +79,9 @@ async fn get_feed_name(feed: &impl FeedInfo, http: Arc<Http>, cache: Arc<Cache>)
     ))
 }
 
-pub async fn search_feeds(
+pub async fn search_feeds<T: FeedInfo + Serialize + for<'a> Deserialize<'a> + 'static>(
     search: String,
-    feed_list: Vec<impl FeedInfo + Serialize + 'static>,
+    feed_list: Vec<T>,
     ctx: &Context,
 ) -> Vec<(String, String)> {
     // first we map each feed to their human-readable name and unique ID
@@ -64,10 +89,12 @@ pub async fn search_feeds(
         let http = ctx.http.clone();
         let cache = ctx.cache.clone();
         tokio::spawn(async move {
-            let name = get_feed_name(&feed, http, cache).await;
+            let name = get_feed_name::<T>(&feed, http, cache).await;
             let id = bincode::serialize(&feed).unwrap();
             let id = base91::slice_encode(&id);
             let id = String::from_utf8(id).unwrap();
+
+            let _: T = deserialize_bincode(&id).unwrap();
 
             (name, id)
         })
