@@ -7,6 +7,7 @@ use craftserver::{
     AsI64, AsU64, CommandOptions, Named,
 };
 
+use dashmap::DashMap;
 use elytra_ping::ping_or_timeout;
 use futures::join;
 use hashers::fx_hash::FxHasher64;
@@ -37,6 +38,7 @@ use super::CommandResponse;
 #[derive(Serialize, Deserialize, Debug)]
 struct SpecificFeedIdentity {
     pub is_edit_feed: bool,
+    pub webhook_id: Option<i64>,
     pub address: String,
     /* : */ pub port: i32,
     /* in */ pub channel_id: i64,
@@ -183,21 +185,22 @@ impl Subcommand for FeedEditWebhookCommand {
                 }
             };
 
+            let mut webhook_delete_failed = false;
+
             let message_id = if feed.is_edit_feed {
+                let ping = ping_or_timeout(
+                    (
+                        feed.address.clone(),
+                        feed.port
+                            .try_into()
+                            .expect("invalid db data, port value too big"),
+                    ),
+                    PING_TIMEOUT,
+                )
+                .await;
+
+                let (image, embed) = create_feed_embed(ping, feed.address.clone(), feed.port);
                 if let Some(ref webhook) = webhook {
-                    let ping = ping_or_timeout(
-                        (
-                            feed.address.clone(),
-                            feed.port
-                                .try_into()
-                                .expect("invalid db data, port value too big"),
-                        ),
-                        PING_TIMEOUT,
-                    )
-                    .await;
-
-                    let (image, embed) = create_feed_embed(ping, feed.address.clone(), feed.port);
-
                     let message = send_webhook(
                         &http,
                         webhook.id.0,
@@ -214,7 +217,19 @@ impl Subcommand for FeedEditWebhookCommand {
 
                     Some(message.id)
                 } else {
-                    // might want to delete old webhook here at some point
+                    if let Some(webhook_id) = feed.webhook_id {
+                        let result = if let Some(token) = WEBHOOK_TOKEN_CACHE
+                            .get_or_init(DashMap::new)
+                            .get(&webhook_id)
+                        {
+                            http.delete_webhook_with_token(webhook_id.to_u64(), &token)
+                                .await
+                        } else {
+                            http.delete_webhook(webhook_id.to_u64()).await
+                        };
+                        webhook_delete_failed = result.is_err();
+                    }
+
                     None
                 }
             } else {
@@ -244,6 +259,24 @@ impl Subcommand for FeedEditWebhookCommand {
                 .execute(&db_pool)
                 .await
                 .expect("failed to update feed webhook id");
+
+            let mut response = format!(
+                "{} - Webhook mode is now {}",
+                if use_webhooks {
+                    ":green_square:"
+                } else {
+                    ":yellow_square:"
+                },
+                if use_webhooks {
+                    "enabled. You can edit the name and avatar in Discord's Channel Settings > Integrations > Webhooks."
+                } else {
+                    "disabled."
+                }
+            );
+
+            if webhook_delete_failed {
+                response += " The webhook can be deleted in Discord's Channel Settings > Integrations > Webhooks."
+            }
 
             interaction
                 .create_followup_message(&http, |message| {
@@ -300,9 +333,9 @@ impl Subcommand for FeedEditWebhookCommand {
 
             let all_feeds: Vec<SpecificFeedIdentity> = query_as!(
                 SpecificFeedIdentity,
-                r#"select ip as "address!", port as "port!", channel_id as "channel_id!", false as "is_edit_feed!" from standard_feeds where guild_id = $1
+                r#"select ip as "address!", port as "port!", channel_id as "channel_id!", webhook_id, false as "is_edit_feed!" from standard_feeds where guild_id = $1
                     union
-                    select ip as "address!", port as "port!", channel_id as "channel_id!", true as "is_edit_feed!" from edit_feeds where guild_id = $1;"#,
+                    select ip as "address!", port as "port!", channel_id as "channel_id!", webhook_id, true as "is_edit_feed!" from edit_feeds where guild_id = $1;"#,
                 server_id
             )
             .fetch_all(&self.bot.db_pool)
