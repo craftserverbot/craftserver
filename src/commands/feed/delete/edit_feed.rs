@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named};
+use craftserver::{
+    feed_utils::{search_feeds, FeedIdentity},
+    CommandOptions, Named,
+};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -13,14 +16,14 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::query;
+use sqlx::{query, query_as};
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
 
-use super::{search_feeds, CommandResponse, FeedIdentity};
+use super::CommandResponse;
 
 const NAME: &str = "edit-feed";
 
@@ -68,9 +71,11 @@ impl Subcommand for FeedDeleteEditFeedCommand {
             serde_json::from_str(options["feed"].value.as_ref().unwrap().as_str().unwrap())
                 .expect("invalid feed");
 
-        let address = options.0;
-        let port = options.1;
-        let channel_id = options.2;
+        let FeedIdentity {
+            address,
+            port,
+            channel_id,
+        } = options;
 
         let address_string = format!("{}:{}", address, port);
 
@@ -141,16 +146,14 @@ impl Subcommand for FeedDeleteEditFeedCommand {
                 .try_into()
                 .expect("id too big to store");
 
-            let all_feeds: Vec<FeedIdentity> = query!(
-                "select ip, port, channel_id from edit_feeds where guild_id = $1;",
+            let all_feeds: Vec<FeedIdentity> = query_as!(
+                FeedIdentity,
+                "select ip as address, port, channel_id from edit_feeds where guild_id = $1;",
                 server_id
             )
             .fetch_all(&self.bot.db_pool)
             .await
-            .expect("failed to fetch feeds")
-            .into_iter()
-            .map(|row| FeedIdentity(row.ip, row.port, row.channel_id))
-            .collect();
+            .expect("failed to fetch feeds");
 
             let search_results = search_feeds(search, all_feeds, ctx).await;
 

@@ -5,6 +5,7 @@ use serenity::{
 use std::{collections::HashMap, str::FromStr, sync::Arc, time::Duration};
 use strum_macros::{AsRefStr, Display, EnumIter, EnumMessage, EnumString, EnumVariantNames};
 
+pub mod feed_utils;
 pub mod models;
 pub mod task_pool;
 

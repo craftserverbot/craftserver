@@ -293,7 +293,7 @@ async fn main() {
 
     let handler = Handler::new(db_pool).await;
     let bot = handler.bot.clone();
-    let mut client = Client::builder(token, GatewayIntents::empty())
+    let mut client = Client::builder(token, GatewayIntents::GUILDS)
         .event_handler(handler)
         .await
         .expect("Error creating client");
