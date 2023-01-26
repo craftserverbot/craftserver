@@ -300,17 +300,7 @@ impl Subcommand for FeedEditWebhookCommand {
             }
 
             interaction
-                .create_followup_message(&http, |message| {
-                    message.content(format!(
-                        "{} - Webhook mode is now {}",
-                        if use_webhooks {
-                            ":green_square:"
-                        } else {
-                            ":yellow_square:"
-                        },
-                        if use_webhooks { "enabled. You can edit the name and avatar in Discord's Channel Settings > Integrations > Webhooks." } else { "disabled. It is safe to delete the webhook." }
-                    ))
-                })
+                .create_followup_message(&http, |message| message.content(response))
                 .await
                 .unwrap();
         });
