@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{search_feeds, FeedIdentity},
+    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity},
     CommandOptions, Named,
 };
 use serenity::{
@@ -68,7 +68,7 @@ impl Subcommand for FeedDeleteEditFeedCommand {
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
         let options: FeedIdentity =
-            serde_json::from_str(options["feed"].value.as_ref().unwrap().as_str().unwrap())
+            deserialize_bincode(options["feed"].value.as_ref().unwrap().as_str().unwrap())
                 .expect("invalid feed");
 
         let FeedIdentity {

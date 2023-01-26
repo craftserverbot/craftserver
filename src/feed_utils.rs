@@ -65,7 +65,9 @@ pub async fn search_feeds(
         let cache = ctx.cache.clone();
         tokio::spawn(async move {
             let name = get_feed_name(&feed, http, cache).await;
-            let id = serde_json::to_string(&feed).unwrap();
+            let id = bincode::serialize(&feed).unwrap();
+            let id = base91::slice_encode(&id);
+            let id = String::from_utf8(id).unwrap();
 
             (name, id)
         })
@@ -109,4 +111,12 @@ pub async fn search_feeds(
             (name, id)
         })
         .collect()
+}
+
+pub fn deserialize_bincode<T>(data: &str) -> bincode::Result<T>
+where
+    T: for<'de> Deserialize<'de>,
+{
+    let binary = base91::slice_decode(data.as_bytes());
+    bincode::deserialize(&binary)
 }

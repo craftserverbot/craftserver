@@ -2,7 +2,7 @@ use std::{hash::Hash, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{search_feeds, FeedIdentity, FeedInfo},
+    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, FeedInfo},
     models::StandardFeed,
     AsI64, AsU64, CommandOptions, Named,
 };
@@ -21,7 +21,7 @@ use serenity::{
             application_command::ApplicationCommandInteraction,
             autocomplete::AutocompleteInteraction,
         },
-        Channel, GuildChannel,
+        Channel, ChannelId, GuildChannel,
     },
     prelude::Context,
 };
@@ -106,7 +106,7 @@ impl Subcommand for FeedEditWebhookCommand {
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
         let feed: SpecificFeedIdentity =
-            serde_json::from_str(options["feed"].value.as_ref().unwrap().as_str().unwrap())
+            deserialize_bincode(options["feed"].value.as_ref().unwrap().as_str().unwrap())
                 .expect("invalid feed");
         let use_webhooks = options["use-webhooks"]
             .value
@@ -230,7 +230,28 @@ impl Subcommand for FeedEditWebhookCommand {
                         webhook_delete_failed = result.is_err();
                     }
 
-                    None
+                    match ChannelId::from(channel_id)
+                        .send_message(&http, |mut message: &mut CreateMessage| {
+                            if let Some(image) = image {
+                                message = message.add_file(image);
+                            }
+                            message.embed(embed)
+                        })
+                        .await
+                    {
+                        Ok(message) => Some(message.id),
+                        Err(_) => {
+                            interaction
+                            .create_followup_message(&http, |message| {
+                                message.content(
+                                    ":x: I don't have permission to send a new message in the status feed's channel."
+                                )
+                            })
+                            .await
+                            .unwrap();
+                            return;
+                        }
+                    }
                 }
             } else {
                 None
