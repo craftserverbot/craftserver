@@ -289,6 +289,11 @@ async fn main() {
 
     dotenvy::dotenv().unwrap();
 
+    #[cfg(not(debug_assertions))]
+    if BuildProfile::get() == BuildProfile::Developer && !env::var("FORCE_DEV_BUILD").is_ok() {
+        eprintln!("fatal: this developer build in release mode is likely a mistake. run with the FORCE_DEV_BUILD environment variable to override.");
+    }
+
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");
     let db_url = env::var("DATABASE_URL").expect("Expected a database url in the environment");
 
