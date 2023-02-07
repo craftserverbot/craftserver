@@ -9,20 +9,22 @@
         "codespaces": {
             "repositories": {
                 "craftserverbot/*": {
-                    "permissions": "read-all"
+                    "permissions": {
+                        "contents": "read"
+                    }
                 }
             }
         }
     },
     "features": {
         "ghcr.io/devcontainers/features/github-cli:1": {}
-    }
+    },
     // Features to add to the dev container. More info: https://containers.dev/features.
     // "features": {},
     // Use 'forwardPorts' to make a list of ports inside the container available locally.
     // "forwardPorts": [5432],
     // Use 'postCreateCommand' to run commands after the container is created.
-    // "postCreateCommand": "rustc --version",
+    "postCreateCommand": "cargo install sqlx-cli --no-default-features --features native-tls,postgres && echo 'DATABASE_URL=postgres://postgres:postgres@localhost/postgres' > .env && sqlx database setup"
     // Configure tool-specific properties.
     // "customizations": {},
     // Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.

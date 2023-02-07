@@ -39,7 +39,7 @@ strum = "0.24.1"
 strum_macros = "0.24.3"
 thiserror = "1.0.38"
 tokio = { version = "1.23.1", features = ["full"] }
-server-mappings = { git = "ssh://git@github.com/craftserverbot/server-mappings.git", branch = "main" }
+server-mappings = { git = "https://github.com/craftserverbot/server-mappings.git", branch = "main" }
 serde_json = "1.0.91"
 serde = "1.0.152"
 ngrammatic = "0.4.0"

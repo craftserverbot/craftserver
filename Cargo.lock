@@ -1545,7 +1545,7 @@ dependencies = [
 [[package]]
 name = "server-mappings"
 version = "0.1.0"
-source = "git+ssh://git@github.com/craftserverbot/server-mappings.git?branch=main#3f481fda4a7ebe81c266a4299bcd00702b38cbf6"
+source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#3f481fda4a7ebe81c266a4299bcd00702b38cbf6"
 dependencies = [
  "phf",
  "phf_codegen",

@@ -1,19 +1,44 @@
 # CraftServer Discord bot
 
+## Environment Setup
+
+Install Rust, Git, and PostgreSQL. Then install `sqlx-cli`:
+
+```sh
+cargo install sqlx-cli --no-default-features --features native-tls,postgres
+```
+
+Add the database URL to `.env`:
+
+```env
+#                       username password hostname  database
+DATABASE_URL=postgres://postgres:postgres@localhost/postgres
+```
+
+Now, run SQLX to create the database and run migrations:
+
+```sh
+sqlx database setup
+# OR just run migrations
+# sqlx migrate run
+```
+
 ## Compiling
 
-You'll need Rustup and Git installed. Make a file called `build.env` and add the build profile to it:
+Make a file called `build.env` and add the build profile to it:
 
 ```env
 BUILD_PROFILE=developer
 ```
+
+Use `developer` for a single-server setup and `official` for multiple servers.
 
 > **Note**
 > Make sure GitHub trusts your SSH key, some dependencies are private.
 
 Now simply run `cargo build`.
 
-### Cross compiling, macOS to Linux
+### Cross-compiling, macOS to Linux
 
 It's a bit more complicated here since the `ring` crate requires a C compiler.
 
