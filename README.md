@@ -2,6 +2,11 @@
 
 ## Environment Setup
 
+> **Note**
+> Skip this section if you're using GitHub Codespaces.
+
+First, make sure GitHub trusts your SSH key, some dependencies are private.
+
 Install Rust, Git, and PostgreSQL. Then install `sqlx-cli`:
 
 ```sh
@@ -32,9 +37,6 @@ BUILD_PROFILE=developer
 ```
 
 Use `developer` for a single-server setup and `official` for multiple servers.
-
-> **Note**
-> Make sure GitHub trusts your SSH key, some dependencies are private.
 
 Now simply run `cargo build`.
 
