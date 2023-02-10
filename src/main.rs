@@ -1,10 +1,23 @@
 pub mod commands;
 pub mod services;
 
-use std::{collections::HashMap, env, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    env,
+    sync::Arc,
+};
 
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
-use craftserver::{create_command_options, get_version_string, map_named, AsI64, BuildProfile};
+use craftserver::{
+    configure_sentry_command_info, create_command_options, create_command_string,
+    get_version_string, map_named, AsI64, BotVersions, BuildProfile,
+};
+use futures::FutureExt;
+use sentry::{
+    protocol::{AppContext, Context as SentryContext},
+    Hub,
+};
+use serde_json::to_value;
 use serenity::{
     async_trait,
     builder::{CreateApplicationCommands, CreateAutocompleteResponse},
@@ -101,6 +114,12 @@ impl EventHandler for Handler {
                 let bot = Arc::clone(&self.bot);
 
                 tokio::spawn(async move {
+                    let _scope = configure_sentry_command_info(
+                        &interaction.data,
+                        &interaction.user,
+                        interaction.guild_id,
+                    );
+
                     async fn get_response<'a>(
                         commands: &'a Commands,
                         ctx: &Context,
@@ -144,6 +163,12 @@ impl EventHandler for Handler {
                 let bot = Arc::clone(&self.bot);
 
                 tokio::spawn(async move {
+                    let _scope = configure_sentry_command_info(
+                        &interaction.data,
+                        &interaction.user,
+                        interaction.guild_id,
+                    );
+
                     let commands = bot.commands.read().await;
                     let command_info = commands.get(interaction.data.name.as_str());
 
@@ -289,9 +314,28 @@ async fn main() {
 
     dotenvy::dotenv().unwrap();
 
+    let sentry = env::var("SENTRY_DSN").ok().map(|sentry_dsn| {
+        sentry::init((
+            sentry_dsn,
+            sentry::ClientOptions {
+                release: sentry::release_name!(),
+                ..Default::default()
+            },
+        ))
+    });
+
+    println!(
+        "Sentry error reporting {} enabled",
+        if sentry.as_ref().map(|s| s.is_enabled()).unwrap_or(false) {
+            "IS"
+        } else {
+            "IS NOT"
+        }
+    );
+
     #[cfg(not(debug_assertions))]
     if BuildProfile::get() == BuildProfile::Developer && !env::var("FORCE_DEV_BUILD").is_ok() {
-        eprintln!("fatal: this developer build in release mode is likely a mistake. run with the FORCE_DEV_BUILD environment variable to override.");
+        panic!("fatal: this developer build in release mode is likely a mistake. run with the FORCE_DEV_BUILD environment variable to override.");
     }
 
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");
