@@ -39,7 +39,7 @@ pub fn create_command_options(options: &[CommandDataOption]) -> CommandOptions {
 
 pub const INVALID_REQUEST: &str = "failed: invalid request";
 pub const DEBUG_MODE_ONLY: &str = "failed: this command can only be run in debug mode";
-pub const INTERNAL_ERROR: &str = "Oops - There was a problem while running this command.\nTo helps us diagnose what went wrong, you can:\n> 1. Join the support server using the link in CraftServer's profile, and\n> 2. explain what you were doing when this happened.";
+pub const INTERNAL_ERROR: &str = "Oops - There was a problem while running this command.\nTo help us diagnose what went wrong, you can:\n> 1. Join the support server using the link in CraftServer's profile, and\n> 2. explain what you were doing when this happened.";
 
 pub trait DurationExt {
     fn from_mins(mins: u64) -> Self;
