@@ -64,6 +64,8 @@ impl CommandInfo for BotInfoCommand {
                     .footer(|footer| footer.text(format!("Fun fact: {}", SPLASHES.choose(&mut rand::thread_rng()).unwrap())))
             });
 
+            panic!("uh oh");
+
             if let Ok(support_server) = env::var("SUPPORT_SERVER") {
                 message.components(|components| {
                     components.create_action_row(|action_row| {

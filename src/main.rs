@@ -4,13 +4,14 @@ pub mod services;
 use std::{
     collections::{BTreeMap, HashMap},
     env,
+    panic::{catch_unwind, AssertUnwindSafe},
     sync::Arc,
 };
 
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
     configure_sentry_command_info, create_command_options, create_command_string,
-    get_version_string, map_named, AsI64, BotVersions, BuildProfile,
+    get_version_string, map_named, AsI64, BotVersions, BuildProfile, INTERNAL_ERROR,
 };
 use futures::FutureExt;
 use sentry::{
@@ -126,32 +127,71 @@ impl EventHandler for Handler {
                         interaction: &'a ApplicationCommandInteraction,
                     ) -> Option<CommandResponse<'a>> {
                         let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
-                        return Some(CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string()))));
-                    };
-                        command_info
-                            .run(
-                                ctx,
-                                interaction,
-                                create_command_options(&interaction.data.options),
-                            )
-                            .await
+                            return Some(CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string()))));
+                        };
+
+                        AssertUnwindSafe(command_info.run(
+                            ctx,
+                            interaction,
+                            create_command_options(&interaction.data.options),
+                        ))
+                        .catch_unwind()
+                        .await
+                        .unwrap_or_else(|_| {
+                            eprintln!("A command panicked - check Sentry for more info");
+                            Some(CommandResponse::Message(Box::new(|message| {
+                                message.content(INTERNAL_ERROR.to_string())
+                            })))
+                        })
                     }
 
                     let commands = bot.commands.read().await;
                     let content = get_response(&commands, &ctx, &interaction).await;
 
                     if let Some(content) = content {
-                        if let Err(why) = interaction
-                            .create_interaction_response(&ctx.http, |response| match content {
-                                CommandResponse::Defer => response.kind(
-                                    InteractionResponseType::DeferredChannelMessageWithSource,
-                                ),
-                                CommandResponse::Message(builder) => response
-                                    .kind(InteractionResponseType::ChannelMessageWithSource)
-                                    .interaction_response_data(builder),
-                            })
-                            .await
-                        {
+                        if let Err(why) = match content {
+                            CommandResponse::Defer => {
+                                interaction
+                                    .create_interaction_response(&ctx.http, |response| {
+                                        response.kind(
+                                        InteractionResponseType::DeferredChannelMessageWithSource,
+                                    )
+                                    })
+                                    .await
+                            }
+                            CommandResponse::Message(builder) => {
+                                let safe_interaction = interaction.clone();
+                                let result =
+                                    AssertUnwindSafe(interaction.create_interaction_response(
+                                        &ctx.http,
+                                        |response| {
+                                            response
+                                            .kind(InteractionResponseType::ChannelMessageWithSource)
+                                            .interaction_response_data(builder)
+                                        },
+                                    ))
+                                    .catch_unwind()
+                                    .await;
+
+                                match result {
+                                    Ok(result) => result,
+                                    Err(_) => {
+                                        eprintln!(
+                                            "A command panicked - check Sentry for more info"
+                                        );
+                                        safe_interaction
+                                            .create_interaction_response(&ctx.http, |response| {
+                                                response
+                                                    .kind(InteractionResponseType::ChannelMessageWithSource)
+                                                    .interaction_response_data(|message| {
+                                                        message.content(INTERNAL_ERROR.to_string())
+                                                    })
+                                            })
+                                            .await
+                                    }
+                                }
+                            }
+                        } {
                             println!("Cannot respond to slash command: {}", why);
                         }
                     }
@@ -336,6 +376,11 @@ async fn main() {
     #[cfg(not(debug_assertions))]
     if BuildProfile::get() == BuildProfile::Developer && !env::var("FORCE_DEV_BUILD").is_ok() {
         panic!("fatal: this developer build in release mode is likely a mistake. run with the FORCE_DEV_BUILD environment variable to override.");
+    }
+
+    #[cfg(not(debug_assertions))]
+    if BuildProfile::get() == BuildProfile::Developer && !env::var("FORCE_DEV_BUILD").is_ok() {
+        panic!("fatal: this official build in debug mode is likely a mistake. run with the FORCE_OFFICIAL_BUILD environment variable to override.");
     }
 
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");
