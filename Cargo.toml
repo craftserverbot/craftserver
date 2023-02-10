@@ -52,7 +52,13 @@ dashmap = "5.4.0"
 once_cell = "1.17.0"
 bincode = "1.3.3"
 base91 = "0.1.0"
-sentry = "0.29.3"
+sentry = { version = "0.29.3", default-features = false, features = [
+    "backtrace",
+    "contexts",
+    "panic",
+    "rustls",
+    "reqwest",
+] }
 backtrace = "0.3.67"
 
 [build-dependencies]
