@@ -52,6 +52,8 @@ dashmap = "5.4.0"
 once_cell = "1.17.0"
 bincode = "1.3.3"
 base91 = "0.1.0"
+sentry = "0.29.3"
+backtrace = "0.3.67"
 
 [build-dependencies]
 cargo-lock = "8.0.3"
