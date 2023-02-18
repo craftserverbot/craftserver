@@ -274,21 +274,24 @@ impl<'a> BaseFeedEmbed<'a> {
         let mut footer_components = Vec::new();
 
         let pretty_name = get_pretty_name(self.address_string);
-        if let Some(pretty_name) = pretty_name {
-            footer_components.push(pretty_name);
+        if pretty_name.is_some() {
+            footer_components.push(self.address_string);
         }
 
         let latency = self
             .latency
             .map(|latency| format!("Ping: {}ms", latency.as_millis()));
-        if let Some(ref latency) = latency {
+        if let Some(latency) = &latency {
             footer_components.push(latency);
         }
 
         let footer_text = footer_components.join(" • ");
+        if !footer_text.is_empty() {
+            embed.footer(|footer| footer.text(footer_text));
+        }
+
         embed
             .title(pretty_name.unwrap_or(self.address_string))
-            .footer(|footer| footer.text(footer_text))
             .field("Status", self.status, true)
             .color(self.color);
     }
