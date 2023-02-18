@@ -3,7 +3,7 @@ use std::{hash::Hash, sync::Arc};
 use async_trait::async_trait;
 use craftserver::{
     feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, FeedInfo, SpecificFeedIdentity},
-    models::StandardFeed,
+    models::feeds::StandardFeed,
     AsI64, AsU64, CommandOptions, Named,
 };
 

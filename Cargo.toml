@@ -60,6 +60,8 @@ sentry = { version = "0.29.3", default-features = false, features = [
     "reqwest",
 ] }
 backtrace = "0.3.67"
+phf = { version = "0.11.1", features = ["macros"] }
+indoc = "2.0.0"
 
 [build-dependencies]
 cargo-lock = "8.0.3"

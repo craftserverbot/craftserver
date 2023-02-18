@@ -2,7 +2,10 @@ use super::{Service, ShutdownSignal};
 use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 use async_trait::async_trait;
 use craftserver::{
-    models::{EditFeed, Guild, StandardFeed},
+    models::{
+        feeds::{EditFeed, StandardFeed},
+        Guild,
+    },
     task_pool::{NamedTaskPool, NamedTaskPoolError},
     AsI64, AsU64, DurationExt, Named,
 };
