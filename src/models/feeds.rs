@@ -11,7 +11,17 @@ use indoc::indoc;
 use lazy_static::lazy_static;
 use phf::phf_map;
 use regex::{Captures, Regex};
-use serenity::{builder::CreateEmbed, model::prelude::*, utils::Color};
+use serenity::{
+    builder::CreateEmbed,
+    http::Http,
+    model::prelude::{
+        interaction::{
+            application_command::ApplicationCommandInteraction, InteractionResponseType,
+        },
+        AttachmentType, Message,
+    },
+    utils::Color,
+};
 use server_mappings::get_pretty_name;
 use sqlx::{query, query_as, PgPool};
 use std::{borrow::Cow, fmt::Write, time::Duration};
@@ -98,7 +108,7 @@ impl EditFeed {
     }
 }
 
-type EmbedTransformer = Box<dyn FnOnce(&mut CreateEmbed) -> &mut CreateEmbed>;
+type EmbedTransformer = Box<dyn Send + FnOnce(&mut CreateEmbed) -> &mut CreateEmbed>;
 
 pub struct FeedEmbed<'a> {
     pub create_embed: EmbedTransformer,
@@ -213,6 +223,42 @@ impl<'a> FeedEmbed<'a> {
     pub async fn via_ping(server: (String, u16)) -> FeedEmbed<'a> {
         let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
         Self::new(server, ping)
+    }
+
+    pub async fn interaction(
+        self,
+        http: impl AsRef<Http>,
+        interaction: &ApplicationCommandInteraction,
+    ) -> serenity::Result<()> {
+        interaction
+            .create_interaction_response(http, |response| {
+                response
+                    .kind(InteractionResponseType::ChannelMessageWithSource)
+                    .interaction_response_data(|message| {
+                        if let Some(image) = self.attachment {
+                            message.add_file(image);
+                        }
+
+                        message.embed(self.create_embed)
+                    })
+            })
+            .await
+    }
+
+    pub async fn followup_interaction(
+        self,
+        http: impl AsRef<Http>,
+        interaction: &ApplicationCommandInteraction,
+    ) -> serenity::Result<Message> {
+        interaction
+            .create_followup_message(http, |message| {
+                if let Some(image) = self.attachment {
+                    message.add_file(image);
+                }
+
+                message.embed(self.create_embed)
+            })
+            .await
     }
 }
 
@@ -350,4 +396,18 @@ fn format_server_description(description: ServerDescription) -> String {
     };
 
     format_legacy_text(text)
+}
+
+fn split_address(full_address: &str) -> Option<(String, u16)> {
+    let mut address_parts = full_address.rsplit(':');
+    let port = address_parts.next()?.parse().ok()?;
+    let address = address_parts.rev().collect::<String>();
+    Some((address, port))
+}
+
+pub fn parse_address(address_string: &str) -> (String, u16) {
+    match split_address(address_string) {
+        Some(value) => value,
+        None => (address_string.to_string(), 25565),
+    }
 }

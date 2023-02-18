@@ -1,6 +1,6 @@
 use ansi_term::Style;
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{models::feeds::FeedEmbed, CommandOptions, Named, INVALID_REQUEST};
 use elytra_ping::{
     parse::{
         fancy_string::{FancyText, FancyTextComponent},
@@ -14,10 +14,7 @@ use serenity::{
     builder::{CreateApplicationCommand, CreateEmbed},
     model::prelude::{
         command::CommandOptionType,
-        interaction::{
-            application_command::ApplicationCommandInteraction, InteractionResponseType,
-        },
-        AttachmentType,
+        interaction::application_command::ApplicationCommandInteraction, AttachmentType,
     },
     prelude::Context,
     utils::Color,
@@ -92,42 +89,26 @@ impl CommandInfo for ViewCommand {
             let interaction = interaction.clone();
             let response_state = response_state.clone();
             tokio::spawn(async move {
-                let (address, port) = parse_address(&address_string);
-                let ping = ping_or_timeout((address, port), PING_TIMEOUT).await;
+                let server = parse_address(&address_string);
+                let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
 
                 let mut response_state = response_state.lock().await;
                 let should_follow_up = *response_state == ResponseState::Deferred;
                 *response_state = ResponseState::Responded;
                 drop(response_state);
 
-                let (image, embed) = create_server_info_builder(ping, address_string);
+                let embed = FeedEmbed::new(server, ping);
 
                 if should_follow_up {
-                    interaction
-                        .create_followup_message(http, |mut message| {
-                            if let Some(image) = image {
-                                message = message.add_file(image);
-                            }
-
-                            message.embed(embed)
-                        })
+                    embed
+                        .followup_interaction(&http, &interaction)
                         .await
                         .expect("failed to follow up view command");
                 } else {
-                    interaction
-                        .create_interaction_response(http, |response| {
-                            response
-                                .kind(InteractionResponseType::ChannelMessageWithSource)
-                                .interaction_response_data(|mut message| {
-                                    if let Some(image) = image {
-                                        message = message.add_file(image);
-                                    }
-
-                                    message.embed(embed)
-                                })
-                        })
+                    embed
+                        .interaction(&http, &interaction)
                         .await
-                        .expect("failed to respond to view command");
+                        .expect("failed to follow up view command");
                 }
             });
         }
