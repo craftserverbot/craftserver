@@ -1,7 +1,14 @@
 use std::sync::Arc;
 
+use crate::{commands::Subcommand, Bot};
 use async_trait::async_trait;
-use craftserver::{models::Guild, CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{
+    models::{
+        feeds::{parse_address, FeedEmbed, PING_TIMEOUT},
+        Guild,
+    },
+    AsI64, CommandOptions, Named, INVALID_REQUEST,
+};
 use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -12,14 +19,6 @@ use serenity::{
     prelude::Context,
 };
 use sqlx::query;
-
-use crate::{
-    commands::{
-        view::{create_server_info_builder, parse_address, PING_TIMEOUT},
-        Subcommand,
-    },
-    Bot,
-};
 
 use super::CommandResponse;
 
@@ -95,19 +94,8 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let channel_id = ChannelId::from(channel_id);
 
         let (address, port) = parse_address(&address_string);
-
-        let ping = ping_or_timeout((address.clone(), port), PING_TIMEOUT).await;
-        let Ok(message) = channel_id
-            .send_message(&ctx.http, |mut message| {
-                let (image, embed) = create_server_info_builder(ping, address_string.clone());
-
-                if let Some(image) = image {
-                    message = message.add_file(image);
-                }
-
-                message.embed(embed)
-            })
-            .await else {
+        let embed = FeedEmbed::via_ping((address.clone(), port)).await;
+        let Ok(message) = embed.message(&ctx.http, channel_id).await else {
                 return Some(CommandResponse::Message(Box::new(move |message| {
                 message.content(
                     "Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again."
@@ -117,7 +105,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
             };
 
         let port: i32 = port.into();
-        let message_id: i64 = message.id.0.try_into().expect("id too big to store");
+        let message_id: i64 = message.id.0.to_i64();
 
         let query_result = query!(
             "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);",

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use craftserver::{
     feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, SpecificFeedIdentity},
+    models::feeds::{StandardFeed, PING_TIMEOUT},
     AsI64, AsU64, CommandOptions, Named,
 };
 use elytra_ping::ping_or_timeout;
@@ -19,11 +20,10 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::{query, query_as};
+use sqlx::{query, query_as, PgPool};
 
 use crate::{
-    commands::{view::PING_TIMEOUT, AutocompleteResponse, Subcommand},
-    services::feeds::create_feed_embed,
+    commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
 
@@ -75,49 +75,35 @@ impl Subcommand for FeedResendCommand {
         let options: SpecificFeedIdentity = deserialize_bincode(options).expect("invalid feed");
 
         let http = ctx.http.clone();
+        let db_pool = self.bot.db_pool.clone();
         let interaction = interaction.clone();
         tokio::spawn(async move {
             async fn activate(
                 http: impl AsRef<Http>,
+                db_pool: PgPool,
                 feed: SpecificFeedIdentity,
-            ) -> Result<(), &'static str> {
-                let SpecificFeedIdentity {
-                    address,
-                    port,
-                    channel_id,
-                    ..
-                } = feed;
+            ) -> Result<(), String> {
+                let standard_feed = StandardFeed {
+                    ip: feed.address,
+                    port: feed.port,
+                    channel_id: feed.channel_id,
+                    guild_id: 0, // this is ok because the feed.run() method doesn't require this field
+                    last_data_hash: None,
+                    webhook_id: feed.webhook_id,
+                };
 
-                let ping = ping_or_timeout(
-                    (
-                        address.clone(),
-                        port.try_into().map_err(|_| {
-                            ":x: An internal error occured while communicating with the database"
-                        })?,
-                    ),
-                    PING_TIMEOUT,
-                )
-                .await;
-
-                let (image, embed) = create_feed_embed(ping, address, port);
-
-                ChannelId::from(channel_id.to_u64())
-                    .send_message(&http, |mut message| {
-                        if let Some(image) = image {
-                            message = message.add_file(image);
-                        }
-                        message.embed(embed)
-                    })
+                standard_feed
+                    .run(&http, &db_pool, true)
                     .await
-                    .map_err(|_| ":x: Failed to send a status feed message. Make sure that the channel still exists and that I have access to it.")?;
-
-                Ok(())
+                    .map_err(|err| format!(":x: {err}"))
             }
 
-            let response = activate(&http, options)
+            let response = activate(&http, db_pool, options)
                 .await
                 .err()
-                .unwrap_or(":white_check_mark: Sent a new message for this status feed.");
+                .unwrap_or_else(|| {
+                    ":white_check_mark: Sent a new message for this status feed.".to_string()
+                });
 
             interaction
                 .create_followup_message(&http, |message| message.content(response))

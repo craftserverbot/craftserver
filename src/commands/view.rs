@@ -1,6 +1,9 @@
 use ansi_term::Style;
 use async_trait::async_trait;
-use craftserver::{models::feeds::FeedEmbed, CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{
+    models::feeds::{parse_address, FeedEmbed, PING_TIMEOUT},
+    CommandOptions, Named, INVALID_REQUEST,
+};
 use elytra_ping::{
     parse::{
         fancy_string::{FancyText, FancyTextComponent},
@@ -126,7 +129,7 @@ impl CommandInfo for ViewCommand {
         }
     }
 }
-
+/*
 pub const PING_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub fn create_server_info_builder<'a>(
@@ -338,3 +341,4 @@ fn format_server_description(description: ServerDescription) -> String {
 
     format_legacy_text(text)
 }
+*/

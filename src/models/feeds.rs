@@ -1,5 +1,6 @@
-use crate::feed_utils::FeedIdentity;
+use crate::{feed_utils::FeedIdentity, AsU16, AsU64};
 use ansi_term::Style;
+use dashmap::DashMap;
 use elytra_ping::{
     parse::{
         fancy_string::{FancyText, FancyTextComponent},
@@ -7,8 +8,10 @@ use elytra_ping::{
     },
     ping_or_timeout, PingError, ServerPingInfo,
 };
+use hashers::fx_hash::FxHasher64;
 use indoc::indoc;
 use lazy_static::lazy_static;
+use once_cell::sync::OnceCell;
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serenity::{
@@ -18,14 +21,21 @@ use serenity::{
         interaction::{
             application_command::ApplicationCommandInteraction, InteractionResponseType,
         },
-        AttachmentType, Message,
+        AttachmentType, ChannelId, Message,
     },
     utils::Color,
 };
 use server_mappings::get_pretty_name;
 use sqlx::{query, query_as, PgPool};
-use std::{borrow::Cow, fmt::Write, time::Duration};
+use std::{
+    borrow::Cow,
+    fmt::Write,
+    hash::{Hash, Hasher},
+    time::Duration,
+};
 use unindent::unindent;
+
+pub static WEBHOOK_TOKEN_CACHE: OnceCell<DashMap<i64, String>> = OnceCell::new();
 
 #[derive(Debug)]
 pub struct StandardFeed {
@@ -63,6 +73,84 @@ impl StandardFeed {
         )
         .fetch_one(db_pool)
         .await
+    }
+
+    pub fn addrs(&self) -> (String, u16) {
+        (self.ip.clone(), self.port.to_u16())
+    }
+
+    /// Ping the server referenced by this feed
+    pub async fn ping(&self) -> Result<(ServerPingInfo, Duration), PingError> {
+        ping_or_timeout(self.addrs(), PING_TIMEOUT).await
+    }
+
+    /// Ping the server referenced by this feed and send the result as a message
+    ///
+    /// # Arguments
+    ///
+    /// * `db_pool` - Used to update the last seen status for this feed
+    /// * `force_update` - If enabled, skips checking if the previous status was the same before sending a new message
+    pub async fn run(
+        &self,
+        http: impl AsRef<Http>,
+        db_pool: &PgPool,
+        force_update: bool,
+    ) -> serenity::Result<()> {
+        let ping_info = self.ping().await;
+
+        if !force_update {
+            let ping_info_option = ping_info.as_ref().ok().map(|ping| &ping.0);
+
+            // this is literally just the `std::collections::hashmap` hasher but extracted
+            // to prevent `std` updates from breaking the bot
+            let mut hasher = FxHasher64::default();
+            ping_info_option.hash(&mut hasher);
+            let hash = hasher.finish().to_string();
+
+            if let Some(last_data_hash) = &self.last_data_hash {
+                if &hash == last_data_hash {
+                    return Ok(());
+                }
+            }
+
+            let update_feed_result =
+                query!("update standard_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, self.ip, self.port, self.channel_id)
+                    .execute(db_pool)
+                    .await;
+            if let Err(err) = update_feed_result {
+                eprint!("ERROR - failed to update the last seen data for a feed: {err}");
+                sentry::with_scope(
+                    |scope| {
+                        scope.set_extra("feed", format!("{self:?}").into());
+                    },
+                    || sentry::capture_error(&err),
+                );
+            };
+        }
+
+        let embed = FeedEmbed::new(self.addrs(), ping_info);
+
+        match self.webhook_id {
+            Some(id) => todo!(),
+            None => {
+                embed.message(http, self.channel_id.to_u64().into()).await?;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+impl From<EditFeed> for StandardFeed {
+    fn from(value: EditFeed) -> Self {
+        Self {
+            channel_id: value.channel_id,
+            guild_id: value.guild_id,
+            ip: value.ip,
+            last_data_hash: None,
+            port: value.port,
+            webhook_id: value.webhook_id,
+        }
     }
 }
 
@@ -220,11 +308,19 @@ impl<'a> FeedEmbed<'a> {
         }
     }
 
+    /// Ping the provided server info, then create an embed with its information
     pub async fn via_ping(server: (String, u16)) -> FeedEmbed<'a> {
         let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
         Self::new(server, ping)
     }
 
+    /// Parse and ping the provided server info, then create an embed with its information
+    pub async fn via_ping_str(server: &str) -> FeedEmbed<'a> {
+        let server = parse_address(server);
+        Self::via_ping(server).await
+    }
+
+    /// Respond to an interaction with this embed
     pub async fn interaction(
         self,
         http: impl AsRef<Http>,
@@ -245,6 +341,7 @@ impl<'a> FeedEmbed<'a> {
             .await
     }
 
+    /// Followup to an interaction with this embed
     pub async fn followup_interaction(
         self,
         http: impl AsRef<Http>,
@@ -254,6 +351,23 @@ impl<'a> FeedEmbed<'a> {
             .create_followup_message(http, |message| {
                 if let Some(image) = self.attachment {
                     message.add_file(image);
+                }
+
+                message.embed(self.create_embed)
+            })
+            .await
+    }
+
+    /// Send a message in a channel with this embed
+    pub async fn message(
+        self,
+        http: impl AsRef<Http>,
+        channel_id: ChannelId,
+    ) -> serenity::Result<Message> {
+        channel_id
+            .send_message(http, |mut message| {
+                if let Some(image) = self.attachment {
+                    message = message.add_file(image);
                 }
 
                 message.embed(self.create_embed)

@@ -6,7 +6,7 @@ use ngrammatic::CorpusBuilder;
 use serde::{Deserialize, Serialize};
 use serenity::{client::Cache, http::Http, prelude::Context};
 
-use crate::{AsU64, Named};
+use crate::{models::feeds::StandardFeed, AsU64, Named};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FeedIdentity {
@@ -54,29 +54,31 @@ impl FeedInfo for SpecificFeedIdentity {
     }
 }
 
-async fn get_feed_name<T>(
-    feed: &impl FeedInfo,
-    http: Arc<Http>,
-    cache: Arc<Cache>,
+async fn get_channel_name(
+    id: u64,
+    http: impl AsRef<Http>,
+    cache: impl AsRef<Cache>,
 ) -> Option<String> {
-    let channel_id = feed.channel_id().to_u64();
-    let channel = match cache.as_ref().guild_channel(channel_id) {
+    let channel = match cache.as_ref().guild_channel(id) {
         Some(channel) => channel,
-        None => http
-            .as_ref()
-            .get_channel(channel_id)
-            .await
-            .ok()?
-            .guild()
-            .unwrap(),
+        None => http.as_ref().get_channel(id).await.ok()?.guild().unwrap(),
     };
 
-    Some(format!(
-        "{}:{} in #{}",
-        feed.address(),
-        feed.port(),
-        channel.name
-    ))
+    Some(channel.name)
+}
+
+async fn get_feed_name<T>(
+    feed: &impl FeedInfo,
+    http: impl AsRef<Http>,
+    cache: impl AsRef<Cache>,
+) -> String {
+    let channel_id = feed.channel_id().to_u64();
+    let channel_name = match get_channel_name(channel_id, http, cache).await {
+        Some(name) => format!("#{name}"),
+        None => "#deleted-channel".to_string(),
+    };
+
+    format!("{}:{} in {}", feed.address(), feed.port(), channel_name)
 }
 
 pub async fn search_feeds<T: FeedInfo + Serialize + for<'a> Deserialize<'a> + 'static>(
@@ -106,7 +108,6 @@ pub async fn search_feeds<T: FeedInfo + Serialize + for<'a> Deserialize<'a> + 's
         .await
         .into_iter()
         .map(Result::unwrap)
-        .filter_map(|feed| Some((feed.0?, feed.1)))
         .collect::<HashMap<_, _>>();
 
     // now we run a fuzzy search to rank each human-readable name

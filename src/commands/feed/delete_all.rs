@@ -1,7 +1,7 @@
 use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named};
+use craftserver::{models::feeds::parse_address, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -14,10 +14,7 @@ use sqlx::{PgPool, QueryBuilder};
 use strum::{EnumMessage, IntoEnumIterator};
 use strum_macros::{EnumIter, EnumMessage, EnumString, IntoStaticStr};
 
-use crate::{
-    commands::{view::parse_address, Subcommand},
-    Bot,
-};
+use crate::{commands::Subcommand, Bot};
 
 use super::CommandResponse;
 

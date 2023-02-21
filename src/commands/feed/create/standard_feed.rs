@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{models::Guild, CommandOptions, Named, INVALID_REQUEST};
+use craftserver::{
+    models::{feeds::parse_address, Guild},
+    CommandOptions, Named, INVALID_REQUEST,
+};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -12,10 +15,7 @@ use serenity::{
 };
 use sqlx::query;
 
-use crate::{
-    commands::{view::parse_address, Subcommand},
-    Bot,
-};
+use crate::{commands::Subcommand, Bot};
 
 use super::CommandResponse;
 

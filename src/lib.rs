@@ -153,6 +153,26 @@ impl AsU64 for i64 {
     }
 }
 
+pub trait AsI32 {
+    fn to_i32(self) -> i32;
+}
+
+impl AsI32 for u16 {
+    fn to_i32(self) -> i32 {
+        self.into()
+    }
+}
+
+pub trait AsU16 {
+    fn to_u16(self) -> u16;
+}
+
+impl AsU16 for i32 {
+    fn to_u16(self) -> u16 {
+        self.try_into().expect("cannot represent as u16")
+    }
+}
+
 #[must_use]
 pub fn configure_sentry_command_info(
     command: &CommandData,

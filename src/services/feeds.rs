@@ -1,9 +1,8 @@
 use super::{Service, ShutdownSignal};
-use crate::commands::view::{create_server_info_builder, PING_TIMEOUT};
 use async_trait::async_trait;
 use craftserver::{
     models::{
-        feeds::{EditFeed, StandardFeed},
+        feeds::{EditFeed, StandardFeed, PING_TIMEOUT},
         Guild,
     },
     task_pool::{NamedTaskPool, NamedTaskPoolError},
@@ -147,37 +146,10 @@ impl FeedsService {
                     match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
-                                let channel_id: ChannelId = feed.channel_id.to_u64().into();
+                                // yes, this await-in-loop is on purpose
+                                feed.run(&http, &db_pool, false).await;
 
-                                let ping = ping_or_timeout(
-                                    (
-                                        feed.ip.clone(),
-                                        feed.port.try_into()
-                                            .expect("invalid db data, port value too big"),
-                                    ),
-                                    PING_TIMEOUT,
-                                )
-                                .await;
-
-                                // this is literally just the `std::collections::hashmap` hasher but extracted
-                                // to prevent `std` updates from breaking the bot
-                                let mut hasher = FxHasher64::default();
-                                ping.as_ref().ok().map(|ping| &ping.0).hash(&mut hasher);
-                                let hash = hasher.finish().to_string();
-
-                                if let Some(last_data_hash) = feed.last_data_hash {
-                                    if hash == last_data_hash {
-                                        continue;
-                                    }
-                                }
-
-                                if let Err(err) = query!("update standard_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, feed.ip, feed.port, feed.channel_id).execute(&db_pool).await {
-                                    eprint!("ERROR - failed to update the last seen data for an update feed in guild {}: {}", guild, err);
-                                };
-
-                                let (image, embed) = create_feed_embed(ping, feed.ip, feed.port);
-
-                                if let Some(webhook_id) = feed.webhook_id {
+                                /* if let Some(webhook_id) = feed.webhook_id {
                                     let token = get_webhook_token(&http, webhook_id).await;
                                     if let Some(token) = token {
                                         if let Err(err) = send_webhook(&http, webhook_id.to_u64(), &token, |mut message: &mut CreateMessage| {
@@ -200,7 +172,7 @@ impl FeedsService {
                                 {
                                     eprintln!("failed to send status feed message: {err}");
 
-                                }
+                                } */
                             }
                         }
                         Err(err) => {
@@ -217,7 +189,9 @@ impl FeedsService {
                                     continue;
                                 };
 
-                                let message_id = message_id.to_u64();
+                                eprintln!("skipping edit feed");
+
+                                /* let message_id = message_id.to_u64();
                                 let channel_id: ChannelId = feed.channel_id.to_u64().into();
 
                                 let ping = ping_or_timeout(
@@ -256,7 +230,7 @@ impl FeedsService {
                                     .await
                                 {
                                     eprintln!("failed to edit status feed message: {err}");
-                                }
+                                } */
                             }
                         }
                         Err(err) => {
@@ -284,20 +258,6 @@ impl FeedsService {
 
 type EmbedBuilder =
     Box<dyn for<'b> FnOnce(&'b mut CreateEmbed) -> &'b mut CreateEmbed + std::marker::Send>;
-
-pub fn create_feed_embed(
-    ping: Result<(ServerPingInfo, Duration), PingError>,
-    ip: String,
-    port: i32,
-) -> (Option<AttachmentType<'static>>, EmbedBuilder) {
-    create_server_info_builder(
-        ping,
-        match port {
-            25565 => ip,
-            _ => format!("{}:{}", ip, port),
-        },
-    )
-}
 
 pub async fn send_webhook<'a, F>(
     http: impl AsRef<Http>,

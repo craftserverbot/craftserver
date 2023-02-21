@@ -28,8 +28,8 @@ use serenity::{
 use sqlx::{query, query_as, QueryBuilder};
 
 use crate::{
-    commands::{view::PING_TIMEOUT, AutocompleteResponse, Subcommand},
-    services::feeds::{create_feed_embed, send_webhook, WEBHOOK_TOKEN_CACHE},
+    commands::{AutocompleteResponse, Subcommand},
+    services::feeds::{send_webhook, WEBHOOK_TOKEN_CACHE},
     Bot,
 };
 
@@ -84,7 +84,8 @@ impl Subcommand for FeedEditWebhookCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let feed: SpecificFeedIdentity =
+        todo!();
+        /* let feed: SpecificFeedIdentity =
             deserialize_bincode(options["feed"].value.as_ref().unwrap().as_str().unwrap())
                 .expect("invalid feed");
         let use_webhooks = options["use-webhooks"]
@@ -284,7 +285,7 @@ impl Subcommand for FeedEditWebhookCommand {
                 .unwrap();
         });
 
-        Some(CommandResponse::Defer)
+        Some(CommandResponse::Defer) */
     }
 
     async fn autocomplete<'a>(
