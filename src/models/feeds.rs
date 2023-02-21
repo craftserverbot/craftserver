@@ -15,8 +15,9 @@ use once_cell::sync::OnceCell;
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serenity::{
-    builder::CreateEmbed,
+    builder::{CreateEmbed, CreateMessage},
     http::Http,
+    json::hashmap_to_json_map,
     model::prelude::{
         interaction::{
             application_command::ApplicationCommandInteraction, InteractionResponseType,
@@ -36,6 +37,19 @@ use std::{
 use unindent::unindent;
 
 pub static WEBHOOK_TOKEN_CACHE: OnceCell<DashMap<i64, String>> = OnceCell::new();
+
+pub async fn get_webhook_token(http: impl AsRef<Http>, id: i64) -> Option<String> {
+    let cache = WEBHOOK_TOKEN_CACHE.get_or_init(DashMap::new);
+    match cache.get(&id) {
+        Some(token) => Some(token.to_owned()),
+        None => http
+            .as_ref()
+            .get_webhook(id.to_u64())
+            .await
+            .ok()
+            .and_then(|webhook| webhook.token),
+    }
+}
 
 #[derive(Debug)]
 pub struct StandardFeed {
@@ -84,60 +98,105 @@ impl StandardFeed {
         ping_or_timeout(self.addrs(), PING_TIMEOUT).await
     }
 
+    /// Check if the status of this feed has changed since the last time it was checked
+    ///
+    /// If it has, the new status's hash is stored in the database
+    pub async fn check_hash(
+        &self,
+        db_pool: &PgPool,
+        force_update: bool,
+        status: Option<&ServerPingInfo>,
+    ) -> bool {
+        let mut hasher = FxHasher64::default();
+        status.hash(&mut hasher);
+        let hash = hasher.finish().to_string();
+
+        if let Some(last_data_hash) = &self.last_data_hash {
+            if &hash == last_data_hash {
+                return force_update;
+            }
+        }
+
+        let update_feed_result =
+                query!("update standard_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, self.ip, self.port, self.channel_id)
+                    .execute(db_pool)
+                    .await;
+        if let Err(err) = update_feed_result {
+            eprint!("ERROR - failed to update the last seen data for a feed: {err}");
+            sentry::with_scope(
+                |scope| {
+                    scope.set_extra("feed", format!("{self:?}").into());
+                },
+                || sentry::capture_error(&err),
+            );
+        }
+
+        true
+    }
+
     /// Ping the server referenced by this feed and send the result as a message
     ///
     /// # Arguments
     ///
     /// * `db_pool` - Used to update the last seen status for this feed
     /// * `force_update` - If enabled, skips checking if the previous status was the same before sending a new message
+    ///
+    /// # Returns
+    ///
+    /// If a message was sent (either due to the last status being different or `force_update` being enabled), returns the message.
     pub async fn run(
         &self,
         http: impl AsRef<Http>,
         db_pool: &PgPool,
         force_update: bool,
-    ) -> serenity::Result<()> {
+    ) -> serenity::Result<Option<Message>> {
         let ping_info = self.ping().await;
 
-        if !force_update {
-            let ping_info_option = ping_info.as_ref().ok().map(|ping| &ping.0);
+        let should_update = self
+            .check_hash(
+                db_pool,
+                force_update,
+                ping_info.as_ref().ok().map(|ping| &ping.0),
+            )
+            .await;
 
-            // this is literally just the `std::collections::hashmap` hasher but extracted
-            // to prevent `std` updates from breaking the bot
-            let mut hasher = FxHasher64::default();
-            ping_info_option.hash(&mut hasher);
-            let hash = hasher.finish().to_string();
-
-            if let Some(last_data_hash) = &self.last_data_hash {
-                if &hash == last_data_hash {
-                    return Ok(());
-                }
-            }
-
-            let update_feed_result =
-                query!("update standard_feeds set last_data_hash = $1 where ip = $2 and port = $3 and channel_id = $4;", hash, self.ip, self.port, self.channel_id)
-                    .execute(db_pool)
-                    .await;
-            if let Err(err) = update_feed_result {
-                eprint!("ERROR - failed to update the last seen data for a feed: {err}");
-                sentry::with_scope(
-                    |scope| {
-                        scope.set_extra("feed", format!("{self:?}").into());
-                    },
-                    || sentry::capture_error(&err),
-                );
-            };
+        if !should_update {
+            return Ok(None);
         }
 
         let embed = FeedEmbed::new(self.addrs(), ping_info);
 
-        match self.webhook_id {
-            Some(id) => todo!(),
-            None => {
-                embed.message(http, self.channel_id.to_u64().into()).await?;
-            }
+        Ok(Some(
+            embed.message(http, self.channel_id.to_u64().into()).await?,
+        ))
+    }
+
+    pub async fn run_webhook(
+        &self,
+        http: impl AsRef<Http>,
+        db_pool: &PgPool,
+        force_update: bool,
+        webhook_id: u64,
+        token: &str,
+    ) -> serenity::Result<Option<Message>> {
+        let ping_info = self.ping().await;
+
+        let should_update = self
+            .check_hash(
+                db_pool,
+                force_update,
+                ping_info.as_ref().ok().map(|ping| &ping.0),
+            )
+            .await;
+
+        if !should_update {
+            return Ok(None);
         }
 
-        Ok(())
+        let embed = FeedEmbed::new(self.addrs(), ping_info);
+
+        let message = embed.webhook(http, webhook_id, token).await?;
+        Ok(Some(message))
     }
 }
 
@@ -374,6 +433,23 @@ impl<'a> FeedEmbed<'a> {
             })
             .await
     }
+
+    /// Send a webhook with this embed
+    pub async fn webhook(
+        self,
+        http: impl AsRef<Http>,
+        webhook_id: u64,
+        token: &str,
+    ) -> serenity::Result<Message> {
+        send_webhook(http, webhook_id, token, |mut message| {
+            if let Some(image) = self.attachment {
+                message = message.add_file(image);
+            }
+
+            message.embed(self.create_embed)
+        })
+        .await
+    }
 }
 
 struct BaseFeedEmbed<'a> {
@@ -527,4 +603,31 @@ pub fn parse_address(address_string: &str) -> (String, u16) {
         Some(value) => value,
         None => (address_string.to_string(), 25565),
     }
+}
+
+pub async fn send_webhook<'a, F>(
+    http: impl AsRef<Http>,
+    webhook_id: u64,
+    token: &str,
+    f: F,
+) -> serenity::Result<Message>
+where
+    for<'b> F: FnOnce(&'b mut CreateMessage<'a>) -> &'b mut CreateMessage<'a>,
+{
+    let mut msg = CreateMessage::default();
+    f(&mut msg);
+    let map = hashmap_to_json_map(msg.0);
+
+    let message = if msg.2.is_empty() {
+        http.as_ref()
+            .execute_webhook(webhook_id, token, true, &map)
+            .await?
+    } else {
+        http.as_ref()
+            .execute_webhook_with_files(webhook_id, token, true, msg.2, &map)
+            .await?
+    }
+    .unwrap();
+
+    Ok(message)
 }

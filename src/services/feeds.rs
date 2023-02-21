@@ -2,7 +2,7 @@ use super::{Service, ShutdownSignal};
 use async_trait::async_trait;
 use craftserver::{
     models::{
-        feeds::{EditFeed, StandardFeed, PING_TIMEOUT},
+        feeds::{EditFeed, StandardFeed, PING_TIMEOUT, WEBHOOK_TOKEN_CACHE},
         Guild,
     },
     task_pool::{NamedTaskPool, NamedTaskPoolError},
@@ -40,21 +40,6 @@ pub struct FeedsService {
     db_pool: PgPool,
     tasks: NamedTaskPool<i64, ShutdownSignal>,
     running: bool,
-}
-
-pub static WEBHOOK_TOKEN_CACHE: OnceCell<DashMap<i64, String>> = OnceCell::new();
-
-async fn get_webhook_token(http: impl AsRef<Http>, id: i64) -> Option<String> {
-    let cache = WEBHOOK_TOKEN_CACHE.get_or_init(DashMap::new);
-    match cache.get(&id) {
-        Some(token) => Some(token.to_owned()),
-        None => http
-            .as_ref()
-            .get_webhook(id.to_u64())
-            .await
-            .ok()
-            .and_then(|webhook| webhook.token),
-    }
 }
 
 pub const NAME: &str = "status-feeds";

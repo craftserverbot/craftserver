@@ -16,7 +16,7 @@ use serenity::{
             application_command::ApplicationCommandInteraction,
             autocomplete::AutocompleteInteraction,
         },
-        ChannelId,
+        ChannelId, Message,
     },
     prelude::Context,
 };
@@ -82,7 +82,7 @@ impl Subcommand for FeedResendCommand {
                 http: impl AsRef<Http>,
                 db_pool: PgPool,
                 feed: SpecificFeedIdentity,
-            ) -> Result<(), String> {
+            ) -> Result<Option<Message>, String> {
                 let standard_feed = StandardFeed {
                     ip: feed.address,
                     port: feed.port,

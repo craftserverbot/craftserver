@@ -3,8 +3,8 @@ use std::{hash::Hash, sync::Arc};
 use async_trait::async_trait;
 use craftserver::{
     feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, FeedInfo, SpecificFeedIdentity},
-    models::feeds::StandardFeed,
-    AsI64, AsU64, CommandOptions, Named,
+    models::feeds::{FeedEmbed, StandardFeed, WEBHOOK_TOKEN_CACHE},
+    AsI64, AsU16, AsU64, CommandOptions, Named,
 };
 
 use dashmap::DashMap;
@@ -29,7 +29,7 @@ use sqlx::{query, query_as, QueryBuilder};
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
-    services::feeds::{send_webhook, WEBHOOK_TOKEN_CACHE},
+    services::feeds::send_webhook,
     Bot,
 };
 
@@ -84,8 +84,7 @@ impl Subcommand for FeedEditWebhookCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        todo!();
-        /* let feed: SpecificFeedIdentity =
+        let feed: SpecificFeedIdentity =
             deserialize_bincode(options["feed"].value.as_ref().unwrap().as_str().unwrap())
                 .expect("invalid feed");
         let use_webhooks = options["use-webhooks"]
@@ -95,35 +94,31 @@ impl Subcommand for FeedEditWebhookCommand {
             .as_bool()
             .unwrap();
 
-        // let address_string = format!("{}:{}", address, port);
+        // first we make sure we have perms to create webhooks
+        // and that the channel exists
 
-        // let server_id: i64 = interaction
-        //     .guild_id
-        //     .expect("must be run in a server")
-        //     .0
-        //     .to_i64();
         let channel_id = feed.channel_id.to_u64();
         let feed_channel = match ctx.cache.guild_channel(channel_id) {
-                Some(channel) => Ok(channel),
-                None => ctx
-                    .http
-                    .get_channel(channel_id)
-                    .await
-                    .ok()
-                    .ok_or(":x: The channel for this feed either no longer exists or I don't have permission to view it.")
-                    .and_then(|channel| channel.guild().ok_or(":x: Status feeds outside of servers cannot use webhooks")),
-            };
+            Some(channel) => Ok(channel),
+            None => ctx
+                .http
+                .get_channel(channel_id)
+                .await
+                .ok()
+                .ok_or(":x: This feed's channel has been deleted.")
+                .map(|channel| channel.guild().unwrap()),
+        };
 
         let can_create_webhooks = {
             feed_channel.as_ref().and_then(|channel| {
                 let perms = channel
                     .permissions_for_user(&ctx.cache, ctx.cache.current_user_id())
                     .unwrap();
-                        if perms.manage_webhooks() || perms.administrator() {
-                            Ok(())
-                        } else {
-                            Err(&":x: I don't have permission to manage webhooks in the status feed's channel.")
-                        }
+                if perms.manage_webhooks() || perms.administrator() {
+                    Ok(())
+                } else {
+                    Err(&":x: I don't have permission to manage webhooks in the status feed's channel.")
+                }
             })
         };
 
@@ -139,6 +134,8 @@ impl Subcommand for FeedEditWebhookCommand {
             })));
         }
 
+        // now we defer the command and move into another task
+
         let http = ctx.http.clone();
         let db_pool = self.bot.db_pool.clone();
         let interaction = interaction.clone();
@@ -146,6 +143,8 @@ impl Subcommand for FeedEditWebhookCommand {
             let webhook = {
                 if use_webhooks {
                     let mut address_string = feed.address.clone();
+
+                    // truncate in case someone's huge address is too long for the webhook name
                     utf8_truncate(&mut address_string, 50);
                     let webhook_data = json!({ "name": format!("{} Status Feed", address_string) });
                     let webhook = http
@@ -165,36 +164,16 @@ impl Subcommand for FeedEditWebhookCommand {
                 }
             };
 
+            // we'll try to delete the webhook, but if it fails, we'll just tell the user to do it themself
             let mut webhook_delete_failed = false;
 
             let message_id = if feed.is_edit_feed {
-                let ping = ping_or_timeout(
-                    (
-                        feed.address.clone(),
-                        feed.port
-                            .try_into()
-                            .expect("invalid db data, port value too big"),
-                    ),
-                    PING_TIMEOUT,
-                )
-                .await;
-
-                let (image, embed) = create_feed_embed(ping, feed.address.clone(), feed.port);
+                let embed = FeedEmbed::via_ping((feed.address.clone(), feed.port.to_u16())).await;
                 if let Some(ref webhook) = webhook {
-                    let message = send_webhook(
-                        &http,
-                        webhook.id.0,
-                        webhook.token.as_ref().unwrap(),
-                        |mut message: &mut CreateMessage| {
-                            if let Some(image) = image {
-                                message = message.add_file(image);
-                            }
-                            message.embed(embed)
-                        },
-                    )
-                    .await
-                    .unwrap();
-
+                    let message = embed
+                        .webhook(&http, webhook.id.0, webhook.token.as_ref().unwrap())
+                        .await
+                        .unwrap();
                     Some(message.id)
                 } else {
                     if let Some(webhook_id) = feed.webhook_id {
@@ -210,15 +189,7 @@ impl Subcommand for FeedEditWebhookCommand {
                         webhook_delete_failed = result.is_err();
                     }
 
-                    match ChannelId::from(channel_id)
-                        .send_message(&http, |mut message: &mut CreateMessage| {
-                            if let Some(image) = image {
-                                message = message.add_file(image);
-                            }
-                            message.embed(embed)
-                        })
-                        .await
-                    {
+                    match embed.message(&http, ChannelId(channel_id)).await {
                         Ok(message) => Some(message.id),
                         Err(_) => {
                             interaction
@@ -285,7 +256,7 @@ impl Subcommand for FeedEditWebhookCommand {
                 .unwrap();
         });
 
-        Some(CommandResponse::Defer) */
+        Some(CommandResponse::Defer)
     }
 
     async fn autocomplete<'a>(
@@ -335,10 +306,12 @@ impl Subcommand for FeedEditWebhookCommand {
     }
 }
 
-// https://gist.github.com/dginev/f6da5e94335d545e0a7b
+// adapted from https://gist.github.com/dginev/f6da5e94335d545e0a7b
 fn utf8_truncate(input: &mut String, maxsize: usize) {
     let mut utf8_maxsize = input.len();
     if utf8_maxsize >= maxsize {
+        // add space for the elipsis
+        utf8_maxsize -= 1;
         {
             let mut char_iter = input.char_indices();
             while utf8_maxsize >= maxsize {
@@ -349,5 +322,6 @@ fn utf8_truncate(input: &mut String, maxsize: usize) {
             }
         } // Extra {} wrap to limit the immutable borrow of char_indices()
         input.truncate(utf8_maxsize);
+        *input += "\u{2026}"; // ... character
     }
 }
