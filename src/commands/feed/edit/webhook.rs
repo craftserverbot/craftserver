@@ -15,13 +15,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{
     builder::{CreateApplicationCommandOption, CreateMessage},
-    model::prelude::{
-        command::CommandOptionType,
-        interaction::{
-            application_command::ApplicationCommandInteraction,
-            autocomplete::AutocompleteInteraction,
+    model::{
+        prelude::{
+            command::CommandOptionType,
+            interaction::{
+                application_command::ApplicationCommandInteraction,
+                autocomplete::AutocompleteInteraction,
+            },
+            Channel, ChannelId, GuildChannel,
         },
-        Channel, ChannelId, GuildChannel,
+        webhook,
     },
     prelude::Context,
 };
@@ -155,9 +158,19 @@ impl Subcommand for FeedEditWebhookCommand {
                                 interaction.user.tag()
                             )),
                         )
-                        .await
-                        .expect("failed to create webhook");
-                    Some(webhook)
+                        .await;
+                    match webhook {
+                        Ok(webhook) => Some(webhook),
+                        Err(err) => {
+                            interaction
+                                .create_followup_message(&http, |message| {
+                                    message.content(format!(":x: {err}"))
+                                })
+                                .await
+                                .unwrap();
+                            return;
+                        }
+                    }
                 } else {
                     None
                 }
