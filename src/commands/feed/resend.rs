@@ -92,10 +92,21 @@ impl Subcommand for FeedResendCommand {
                     webhook_id: feed.webhook_id,
                 };
 
-                standard_feed
+                let res = standard_feed
                     .run(&http, &db_pool, true)
                     .await
-                    .map_err(|err| format!(":x: {err}"))
+                    .map_err(|err| format!(":x: {err}"));
+
+                if feed.is_edit_feed {
+                    if let Ok(Some(message)) = &res {
+                        query!("update edit_feeds set message_id = $1 where channel_id = $2 and ip = $3 and port = $4", message.id.0.to_i64(), feed.channel_id, &standard_feed.ip, feed.port)
+                        .execute(&db_pool)
+                        .await
+                        .unwrap();
+                    }
+                }
+
+                res
             }
 
             let response = activate(&http, db_pool, options)

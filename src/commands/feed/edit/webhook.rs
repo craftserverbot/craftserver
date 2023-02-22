@@ -29,7 +29,6 @@ use sqlx::{query, query_as, QueryBuilder};
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
-    services::feeds::send_webhook,
     Bot,
 };
 
@@ -171,7 +170,7 @@ impl Subcommand for FeedEditWebhookCommand {
                 let embed = FeedEmbed::via_ping((feed.address.clone(), feed.port.to_u16())).await;
                 if let Some(ref webhook) = webhook {
                     let message = embed
-                        .webhook(&http, webhook.id.0, webhook.token.as_ref().unwrap())
+                        .webhook(&http, webhook.id.0, webhook.token.clone())
                         .await
                         .unwrap();
                     Some(message.id)

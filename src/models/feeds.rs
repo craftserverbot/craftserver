@@ -1,4 +1,4 @@
-use crate::{feed_utils::FeedIdentity, AsU16, AsU64};
+use crate::{feed_utils::FeedIdentity, AsI64, AsU16, AsU64};
 use ansi_term::Style;
 use dashmap::DashMap;
 use elytra_ping::{
@@ -14,16 +14,18 @@ use lazy_static::lazy_static;
 use once_cell::sync::OnceCell;
 use phf::phf_map;
 use regex::{Captures, Regex};
+use serde_json::to_value;
 use serenity::{
-    builder::{CreateEmbed, CreateMessage},
-    http::Http,
+    builder::{CreateEmbed, CreateMessage, EditMessage},
+    http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, Http, StatusCode},
     json::hashmap_to_json_map,
     model::prelude::{
         interaction::{
             application_command::ApplicationCommandInteraction, InteractionResponseType,
         },
-        AttachmentType, ChannelId, Message,
+        AttachmentType, ChannelId, Message, MessageId,
     },
+    prelude::HttpError,
     utils::Color,
 };
 use server_mappings::get_pretty_name;
@@ -166,36 +168,15 @@ impl StandardFeed {
 
         let embed = FeedEmbed::new(self.addrs(), ping_info);
 
-        Ok(Some(
-            embed.message(http, self.channel_id.to_u64().into()).await?,
-        ))
-    }
+        let message = match self.webhook_id {
+            Some(webhook_id) => {
+                embed
+                    .webhook(http.as_ref(), webhook_id.to_u64(), None)
+                    .await?
+            }
+            None => embed.message(http, self.channel_id.to_u64().into()).await?,
+        };
 
-    pub async fn run_webhook(
-        &self,
-        http: impl AsRef<Http>,
-        db_pool: &PgPool,
-        force_update: bool,
-        webhook_id: u64,
-        token: &str,
-    ) -> serenity::Result<Option<Message>> {
-        let ping_info = self.ping().await;
-
-        let should_update = self
-            .check_hash(
-                db_pool,
-                force_update,
-                ping_info.as_ref().ok().map(|ping| &ping.0),
-            )
-            .await;
-
-        if !should_update {
-            return Ok(None);
-        }
-
-        let embed = FeedEmbed::new(self.addrs(), ping_info);
-
-        let message = embed.webhook(http, webhook_id, token).await?;
         Ok(Some(message))
     }
 }
@@ -213,7 +194,7 @@ impl From<EditFeed> for StandardFeed {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct EditFeed {
     pub ip: String,
     pub port: i32,
@@ -252,6 +233,67 @@ impl EditFeed {
         )
         .fetch_one(db_pool)
         .await
+    }
+
+    /// Ping the server referenced by this feed and edit the status message with the result.
+    ///
+    /// Skips any last-seen-status checks because editing a message won't spam the channel,
+    /// create unreads, etc.
+    ///
+    /// If the message is known to be deleted, this is a no-op.
+    ///
+    /// # Arguments
+    ///
+    /// * `db_pool` - Used to set [`EditFeed::message_id`] to `None` if the message was deleted
+    pub async fn run(&self, http: impl AsRef<Http>, db_pool: &PgPool) -> serenity::Result<()> {
+        const MSG_DELETED: serenity::Error =
+            serenity::Error::Other("The status message has been deleted");
+        let Some(message_id) = self.message_id else {
+            return Err(MSG_DELETED);
+        };
+
+        let as_std_feed = StandardFeed::from((*self).clone());
+        let ping_info = as_std_feed.ping().await;
+
+        let embed = FeedEmbed::new(as_std_feed.addrs(), ping_info);
+
+        let res = match self.webhook_id {
+            Some(webhook_id) => {
+                embed
+                    .webhook_edit(
+                        http.as_ref(),
+                        webhook_id.to_u64(),
+                        message_id.to_u64(),
+                        None,
+                    )
+                    .await
+            }
+            None => embed
+                .message_edit(http, self.channel_id.to_u64().into(), message_id.to_u64())
+                .await
+                .map(|_| ()),
+        };
+
+        if let Err(serenity::Error::Http(err)) = &res {
+            if let HttpError::UnsuccessfulRequest(res) = &**err {
+                if res.status_code == StatusCode::NOT_FOUND {
+                    let res = sqlx::query!(
+                        "update edit_feeds set message_id = null where channel_id = $1 and message_id = $2;",
+                        self.channel_id,
+                        message_id
+                    )
+                    .execute(db_pool).await;
+
+                    if let Err(err) = res {
+                        eprintln!("ERROR: Failed to mark edit feed as deleted: {err}");
+                    }
+
+                    return Err(MSG_DELETED);
+                }
+            }
+        }
+
+        res
     }
 }
 
@@ -435,17 +477,57 @@ impl<'a> FeedEmbed<'a> {
     }
 
     /// Send a webhook with this embed
+    ///
+    /// If `token` is `None`, it will be retrieved from the cache or fetched.
     pub async fn webhook(
         self,
         http: impl AsRef<Http>,
         webhook_id: u64,
-        token: &str,
+        token: Option<String>,
     ) -> serenity::Result<Message> {
-        send_webhook(http, webhook_id, token, |mut message| {
+        let token = infer_webhook_token(&http, webhook_id, token).await?;
+
+        send_webhook(http, webhook_id, &token, |mut message| {
             if let Some(image) = self.attachment {
                 message = message.add_file(image);
             }
 
+            message.embed(self.create_embed)
+        })
+        .await
+    }
+
+    pub async fn message_edit(
+        self,
+        http: impl AsRef<Http>,
+        channel_id: ChannelId,
+        message_id: u64,
+    ) -> serenity::Result<Message> {
+        channel_id
+            .edit_message(http, message_id, |mut message| {
+                if let Some(image) = self.attachment {
+                    message.0.remove("attachments");
+                    message = message.attachment(image);
+                }
+                message.embed(self.create_embed)
+            })
+            .await
+    }
+
+    pub async fn webhook_edit(
+        self,
+        http: impl AsRef<Http>,
+        webhook_id: u64,
+        message_id: u64,
+        token: Option<String>,
+    ) -> serenity::Result<()> {
+        let token = infer_webhook_token(&http, webhook_id, token).await?;
+
+        edit_webhook(http, webhook_id, &token, message_id, |mut message| {
+            if let Some(image) = self.attachment {
+                message.0.remove("attachments");
+                message = message.attachment(image);
+            }
             message.embed(self.create_embed)
         })
         .await
@@ -630,4 +712,55 @@ where
     .unwrap();
 
     Ok(message)
+}
+
+async fn edit_webhook<'a, F>(
+    http: impl AsRef<Http>,
+    webhook_id: u64,
+    token: &str,
+    message_id: u64,
+    f: F,
+) -> serenity::Result<()>
+where
+    for<'b> F: FnOnce(&'b mut EditMessage<'a>) -> &'b mut EditMessage<'a>,
+{
+    let mut msg = EditMessage::default();
+    f(&mut msg);
+    let map = hashmap_to_json_map(msg.0);
+
+    if msg.1.is_empty() {
+        http.as_ref()
+            .edit_webhook_message(webhook_id, token, message_id, &map)
+            .await?;
+    } else {
+        let mut request = RequestBuilder::new(RouteInfo::EditWebhookMessage {
+            token,
+            webhook_id,
+            message_id,
+        });
+        request.multipart(Some(Multipart {
+            files: msg.1.into_iter().map(Into::into).collect(),
+            payload_json: Some(to_value(map)?),
+            fields: vec![],
+        }));
+        http.as_ref().fire::<Message>(request.build()).await?;
+    };
+
+    Ok(())
+}
+
+async fn infer_webhook_token(
+    http: impl AsRef<Http>,
+    webhook_id: u64,
+    token: Option<String>,
+) -> serenity::Result<String> {
+    if let Some(token) = token {
+        return Ok(token);
+    }
+    // might be good to not use serenity's error enum here
+    get_webhook_token(&http, webhook_id.to_i64())
+        .await
+        .ok_or(serenity::Error::Other(
+            "I don't have permission to manage webhooks in the status feed's channel.",
+        ))
 }
