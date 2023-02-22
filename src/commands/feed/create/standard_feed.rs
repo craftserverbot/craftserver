@@ -132,7 +132,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
 
         Some(CommandResponse::Message(Box::new(move |message| {
             message.content(format!(
-                ":white_check_mark: Created a standard-style status feed for `{}` in <#{}>",
+                ":white_check_mark: Created a standard-style status feed for `{}` in <#{}>. A status update will be posted every few minutes, and you can send one immediately with `/feed resend`.",
                 &address_string, channel_id
             ))
         })))
