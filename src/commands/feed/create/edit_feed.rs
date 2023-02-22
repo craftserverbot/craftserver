@@ -4,12 +4,12 @@ use crate::{commands::Subcommand, Bot};
 use async_trait::async_trait;
 use craftserver::{
     models::{
-        feeds::{parse_address, FeedEmbed, PING_TIMEOUT},
+        feeds::{parse_address, FeedEmbed},
         Guild,
     },
     AsI64, CommandOptions, Named, INVALID_REQUEST,
 };
-use elytra_ping::ping_or_timeout;
+
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -107,7 +107,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let port: i32 = port.into();
         let message_id: i64 = message.id.0.to_i64();
 
-        let query_result = query!(
+        let _query_result = query!(
             "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);",
             address,
             port,

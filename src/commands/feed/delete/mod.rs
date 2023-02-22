@@ -1,10 +1,10 @@
 use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{create_command_options, AsU64, CommandOptions, Named};
-use futures::future::join_all;
-use ngrammatic::CorpusBuilder;
-use serde::{Deserialize, Serialize};
+use craftserver::{create_command_options, CommandOptions, Named};
+
+
+
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{

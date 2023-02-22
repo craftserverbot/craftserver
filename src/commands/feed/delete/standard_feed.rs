@@ -78,7 +78,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
             channel_id,
         } = options;
 
-        let address_string = format!("{}:{}", address, port);
+        let address_string = format!("{address}:{port}");
 
         let server_id: i64 = interaction
             .guild_id

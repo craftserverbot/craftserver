@@ -1,12 +1,12 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap};
 
-use async_trait::async_trait;
+
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
 use serde::{Deserialize, Serialize};
 use serenity::{client::Cache, http::Http, prelude::Context};
 
-use crate::{models::feeds::StandardFeed, AsU64, Named};
+use crate::{AsU64};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FeedIdentity {

@@ -2,35 +2,28 @@ use super::{Service, ShutdownSignal};
 use async_trait::async_trait;
 use craftserver::{
     models::{
-        feeds::{EditFeed, StandardFeed, PING_TIMEOUT, WEBHOOK_TOKEN_CACHE},
+        feeds::{EditFeed, StandardFeed},
         Guild,
     },
     task_pool::{NamedTaskPool, NamedTaskPoolError},
-    AsI64, AsU64, DurationExt, Named,
+    AsI64, DurationExt, Named,
 };
-use dashmap::DashMap;
-use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
-use hashers::fx_hash::FxHasher64;
-use once_cell::sync::OnceCell;
-use serde_json::to_value;
+
+
+
+
+
 use serenity::{
-    builder::{CreateEmbed, CreateMessage, EditMessage},
     http::{
-        multipart::Multipart,
-        request::{Request, RequestBuilder},
-        routing::RouteInfo,
         Http,
     },
-    json::hashmap_to_json_map,
-    model::prelude::{AttachmentType, ChannelId, Message},
     prelude::Context,
 };
-use sqlx::{query, query_as, PgPool};
+use sqlx::{query_as, PgPool};
 use std::{
     backtrace::Backtrace,
     env,
     error::Error,
-    hash::{Hash, Hasher},
     sync::Arc,
     time::{Duration, Instant},
 };

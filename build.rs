@@ -17,7 +17,7 @@ fn main() {
         .stdout;
     let package_git_ref = String::from_utf8(package_git_ref).unwrap();
 
-    println!("cargo:rustc-env=GIT_REF={}", package_git_ref);
+    println!("cargo:rustc-env=GIT_REF={package_git_ref}");
 
     for package in lockfile.packages {
         let version = package.version.to_string();
@@ -32,7 +32,7 @@ fn main() {
                 let mut git_ref = git_ref.to_string();
                 git_ref.truncate(package_git_ref.len());
 
-                eprintln!("{:?}", source);
+                eprintln!("{source:?}");
                 println!(
                     "cargo:rustc-env={}_GIT_REF={}",
                     package.name.as_str().replace('-', "_"),
@@ -48,6 +48,6 @@ fn main() {
 
     for var in env_vars {
         let (key, value) = var.unwrap();
-        println!("cargo:rustc-env={}={}", key, value);
+        println!("cargo:rustc-env={key}={value}");
     }
 }

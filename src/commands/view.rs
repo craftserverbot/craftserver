@@ -1,32 +1,27 @@
-use ansi_term::Style;
+
 use async_trait::async_trait;
 use craftserver::{
     models::feeds::{parse_address, FeedEmbed, PING_TIMEOUT},
     CommandOptions, Named, INVALID_REQUEST,
 };
 use elytra_ping::{
-    parse::{
-        fancy_string::{FancyText, FancyTextComponent},
-        ServerDescription,
-    },
-    ping_or_timeout, PingError, ServerPingInfo,
+    ping_or_timeout,
 };
-use lazy_static::lazy_static;
-use regex::{Captures, Regex};
+
+
 use serenity::{
-    builder::{CreateApplicationCommand, CreateEmbed},
+    builder::{CreateApplicationCommand},
     model::prelude::{
         command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction, AttachmentType,
+        interaction::application_command::ApplicationCommandInteraction,
     },
     prelude::Context,
-    utils::Color,
 };
-use server_mappings::get_pretty_name;
-use std::borrow::Cow;
-use unindent::unindent;
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+
+
+
+use std::{sync::Arc, time::Duration};
 
 use tokio::{sync::Mutex, time::sleep};
 

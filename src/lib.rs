@@ -1,7 +1,7 @@
 use lazy_static::lazy_static;
 use sentry::{
     protocol::{AppContext, Context},
-    Hub, Level, Scope, ScopeGuard,
+    Hub, Level, ScopeGuard,
 };
 use serde_json::to_value;
 use serenity::{
@@ -21,7 +21,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-use strum_macros::{AsRefStr, Display, EnumIter, EnumMessage, EnumString, EnumVariantNames};
+use strum_macros::{AsRefStr, EnumString, EnumVariantNames};
 
 pub mod feed_utils;
 pub mod models;

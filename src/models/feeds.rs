@@ -23,7 +23,7 @@ use serenity::{
         interaction::{
             application_command::ApplicationCommandInteraction, InteractionResponseType,
         },
-        AttachmentType, ChannelId, Message, MessageId,
+        AttachmentType, ChannelId, Message,
     },
     prelude::HttpError,
     utils::Color,

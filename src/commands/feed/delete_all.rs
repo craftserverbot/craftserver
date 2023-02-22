@@ -152,7 +152,7 @@ impl Subcommand for FeedDeleteAllCommand {
         }
 
         Some(CommandResponse::Message(Box::new(move |message| {
-            message.content(format!("Deleted {} status feed(s).", num_affected))
+            message.content(format!("Deleted {num_affected} status feed(s)."))
         })))
     }
 }

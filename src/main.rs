@@ -2,23 +2,20 @@ pub mod commands;
 pub mod services;
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{HashMap},
     env,
-    panic::{catch_unwind, AssertUnwindSafe},
+    panic::{AssertUnwindSafe},
     sync::Arc,
 };
 
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
-    configure_sentry_command_info, create_command_options, create_command_string,
-    get_version_string, map_named, AsI64, BotVersions, BuildProfile, INTERNAL_ERROR,
+    configure_sentry_command_info, create_command_options,
+    get_version_string, map_named, AsI64, BuildProfile, INTERNAL_ERROR,
 };
 use futures::FutureExt;
-use sentry::{
-    protocol::{AppContext, Context as SentryContext},
-    Hub,
-};
-use serde_json::to_value;
+
+
 use serenity::{
     async_trait,
     builder::{CreateApplicationCommands, CreateAutocompleteResponse},
@@ -192,7 +189,7 @@ impl EventHandler for Handler {
                                 }
                             }
                         } {
-                            println!("Cannot respond to slash command: {}", why);
+                            println!("Cannot respond to slash command: {why}");
                         }
                     }
                 });
@@ -228,8 +225,7 @@ impl EventHandler for Handler {
                                 .await
                                 .unwrap_or_else(|err| {
                                     panic!(
-                                        "failed to respond to autocomplete: {}, data: {:?}",
-                                        err, response
+                                        "failed to respond to autocomplete: {err}, data: {response:?}"
                                     )
                                 });
                         }
@@ -434,7 +430,7 @@ async fn main() {
     // Shards will automatically attempt to reconnect, and will perform
     // exponential backoff until it reconnects.
     if let Err(why) = client.start().await {
-        println!("Client error: {:?}", why);
+        println!("Client error: {why:?}");
         sentry::capture_error(&why);
     }
 }

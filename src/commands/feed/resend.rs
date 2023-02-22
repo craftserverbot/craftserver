@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, SpecificFeedIdentity},
-    models::feeds::{StandardFeed, PING_TIMEOUT},
-    AsI64, AsU64, CommandOptions, Named,
+    feed_utils::{deserialize_bincode, search_feeds, SpecificFeedIdentity},
+    models::feeds::{StandardFeed},
+    AsI64, CommandOptions, Named,
 };
-use elytra_ping::ping_or_timeout;
+
 use serenity::{
     builder::CreateApplicationCommandOption,
     http::Http,
@@ -15,8 +15,7 @@ use serenity::{
         interaction::{
             application_command::ApplicationCommandInteraction,
             autocomplete::AutocompleteInteraction,
-        },
-        ChannelId, Message,
+        }, Message,
     },
     prelude::Context,
 };
@@ -161,7 +160,7 @@ impl Subcommand for FeedResendCommand {
 
             return Some(Box::new(move |autocomplete| {
                 for (name, id) in search_results.into_iter() {
-                    println!("{}: {}", name, id);
+                    println!("{name}: {id}");
                     autocomplete.add_string_choice(name, id);
                 }
                 autocomplete

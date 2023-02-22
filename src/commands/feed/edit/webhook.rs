@@ -1,34 +1,28 @@
-use std::{hash::Hash, sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity, FeedInfo, SpecificFeedIdentity},
-    models::feeds::{FeedEmbed, StandardFeed, WEBHOOK_TOKEN_CACHE},
+    feed_utils::{deserialize_bincode, search_feeds, SpecificFeedIdentity},
+    models::feeds::{FeedEmbed, WEBHOOK_TOKEN_CACHE},
     AsI64, AsU16, AsU64, CommandOptions, Named,
 };
 
 use dashmap::DashMap;
-use elytra_ping::ping_or_timeout;
-use futures::join;
-use hashers::fx_hash::FxHasher64;
-use serde::{Deserialize, Serialize};
+
 use serde_json::json;
 use serenity::{
-    builder::{CreateApplicationCommandOption, CreateMessage},
-    model::{
-        prelude::{
-            command::CommandOptionType,
-            interaction::{
-                application_command::ApplicationCommandInteraction,
-                autocomplete::AutocompleteInteraction,
-            },
-            Channel, ChannelId, GuildChannel,
+    builder::CreateApplicationCommandOption,
+    model::prelude::{
+        command::CommandOptionType,
+        interaction::{
+            application_command::ApplicationCommandInteraction,
+            autocomplete::AutocompleteInteraction,
         },
-        webhook,
+        ChannelId,
     },
     prelude::Context,
 };
-use sqlx::{query, query_as, QueryBuilder};
+use sqlx::{query_as, QueryBuilder};
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
@@ -148,7 +142,7 @@ impl Subcommand for FeedEditWebhookCommand {
 
                     // truncate in case someone's huge address is too long for the webhook name
                     utf8_truncate(&mut address_string, 50);
-                    let webhook_data = json!({ "name": format!("{} Status Feed", address_string) });
+                    let webhook_data = json!({ "name": format!("{address_string} Status Feed") });
                     let webhook = http
                         .create_webhook(
                             feed.channel_id.to_u64(),

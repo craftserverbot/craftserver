@@ -98,8 +98,7 @@ impl Subcommand for FeedListCommand {
         Some(CommandResponse::Message(Box::new(move |message| {
             message
                 .content(format!(
-                    ":scroll: This server has {} status feed(s).",
-                    feed_count
+                    ":scroll: This server has {feed_count} status feed(s)."
                 ))
                 .embed(|embed| {
                     embed
