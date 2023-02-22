@@ -435,5 +435,6 @@ async fn main() {
     // exponential backoff until it reconnects.
     if let Err(why) = client.start().await {
         println!("Client error: {:?}", why);
+        sentry::capture_error(&why);
     }
 }

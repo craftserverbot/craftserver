@@ -144,6 +144,12 @@ impl FeedsService {
                         }
                         Err(err) => {
                             eprintln!("Failed to load standard feeds for server {guild}: {err}");
+                            sentry::with_scope(
+                                |scope| {
+                                    scope.set_extra("guild", guild.into());
+                                },
+                                || sentry::capture_error(&err),
+                            );
                         }
                     };
 
@@ -154,13 +160,19 @@ impl FeedsService {
                             for feed in feeds {
                                 if let Err(err) = feed.run(&http, &db_pool).await {
                                     if env::var("DEBUG").is_ok() {
-                                        eprintln!("Failed to update standard feed: {err}");
+                                        eprintln!("Failed to update edit feed: {err}");
                                     }
                                 };
                             }
                         }
                         Err(err) => {
                             eprintln!("Failed to load edit feeds for server {guild}: {err}");
+                            sentry::with_scope(
+                                |scope| {
+                                    scope.set_extra("guild", guild.into());
+                                },
+                                || sentry::capture_error(&err),
+                            );
                         }
                     };
 

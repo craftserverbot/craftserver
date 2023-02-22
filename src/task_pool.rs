@@ -61,6 +61,7 @@ impl<
         tokio::spawn(async move {
             if let Err(err) = tokio::spawn(future).await {
                 eprintln!("Task {display_name} panicked: {err}");
+                sentry::capture_error(&err);
             }
 
             let mut task_handles = task_handles.write().await;

@@ -116,17 +116,8 @@ impl Subcommand for FeedCreateEditFeedCommand {
             server_id
         )
         .execute(&self.bot.db_pool)
-        .await;
-
-        if let Err(err) = query_result {
-            eprintln!("Failed to save channel feed: {err}");
-            return Some(CommandResponse::Message(Box::new(move |message| {
-                message.content(
-                    "Your feed couldn't be saved. Report this in the support server if it continues."
-                        .to_string(),
-                )
-            })));
-        }
+        .await
+        .unwrap();
 
         println!("New edit feed for {address_string}");
 

@@ -94,34 +94,22 @@ impl Subcommand for FeedDeleteEditFeedCommand {
             server_id
         )
         .execute(&self.bot.db_pool)
-        .await;
+        .await.unwrap();
 
-        match query_result {
-            Err(err) => {
-                eprintln!("Failed to delete edit feed: {err}");
-                Some(CommandResponse::Message(Box::new(move |message| {
-                    message.content(
-                        "Your feed couldn't be deleted. Report this in the support server if it continues."
-                            .to_string(),
-                    )
-                })))
-            }
-            Ok(query_result) => {
-                println!("Deleted edit feed for {address_string}");
+        println!("Deleted edit feed for {address_string}");
 
-                Some(CommandResponse::Message(Box::new(move |message| {
-                    message.content(if query_result.rows_affected() == 0 {
-                        format!(
-                        ":x: Couldn't find any edit-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
-                        &address_string, channel_id
-                    )
-                    } else {format!(
-                        ":wastebasket: Deleted an edit-style feed for `{}` in <#{}>",
-                        &address_string, channel_id
-                    ) })
-                })))
-            }
-        }
+        Some(CommandResponse::Message(Box::new(move |message| {
+            message.content(if query_result.rows_affected() == 0 {
+                format!(
+                ":x: Couldn't find any edit-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
+                &address_string, channel_id
+                )
+            } else {
+                format!(
+                ":wastebasket: Deleted an edit-style feed for `{}` in <#{}>",
+                &address_string, channel_id
+            ) })
+        })))
     }
 
     async fn autocomplete<'a>(
