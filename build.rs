@@ -43,11 +43,4 @@ fn main() {
     }
 
     println!("cargo:rerun-if-changed=build.env");
-    let build_env_path = manifest_dir.join("build.env");
-    let env_vars = dotenvy::from_path_iter(build_env_path).unwrap();
-
-    for var in env_vars {
-        let (key, value) = var.unwrap();
-        println!("cargo:rustc-env={key}={value}");
-    }
 }

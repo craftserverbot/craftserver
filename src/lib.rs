@@ -1,4 +1,3 @@
-use lazy_static::lazy_static;
 use sentry::{
     protocol::{AppContext, Context},
     Hub, Level, ScopeGuard,
@@ -17,11 +16,9 @@ use serenity::{
 };
 use std::{
     collections::{BTreeMap, HashMap},
-    str::FromStr,
     sync::Arc,
     time::Duration,
 };
-use strum_macros::{AsRefStr, EnumString, EnumVariantNames};
 
 pub mod feed_utils;
 pub mod models;
@@ -81,25 +78,6 @@ where
     named_value_map
 }
 
-#[derive(Debug, EnumString, AsRefStr, EnumVariantNames, Copy, Clone, PartialEq, Eq)]
-#[strum(serialize_all = "kebab-case")]
-pub enum BuildProfile {
-    Official,
-    Developer,
-    // Public,
-}
-
-impl BuildProfile {
-    pub fn get() -> Self {
-        lazy_static! {
-            static ref PROFILE: BuildProfile = BuildProfile::from_str(env!("BUILD_PROFILE"))
-                .expect("an invalid BUILD_PROFILE was set during compilation");
-        }
-
-        *PROFILE
-    }
-}
-
 #[derive(Debug)]
 pub struct BotVersions {
     pub craftserver: String,
@@ -123,14 +101,10 @@ impl BotVersions {
 
 pub fn get_version_string() -> String {
     let versions = BotVersions::get();
-    let profile = BuildProfile::get();
 
     format!(
-        "CraftServer: {}, {} build\nElytra Ping: {}\nLunar Client server mappings: {}",
-        versions.craftserver,
-        profile.as_ref(),
-        versions.elytra_ping,
-        versions.server_mappings
+        "CraftServer: {}\nElytra Ping: {}\nLunar Client server mappings: {}",
+        versions.craftserver, versions.elytra_ping, versions.server_mappings
     )
 }
 
@@ -184,14 +158,12 @@ pub fn configure_sentry_command_info(
     let scope = sentry_hub.push_scope();
 
     sentry_hub.configure_scope(|scope| {
-        let build_type = BuildProfile::get().as_ref().to_string();
         let version = env!("craftserver_VERSION").to_string();
         let build = env!("GIT_REF").to_string();
 
         scope.set_context(
             "bot",
             Context::App(Box::new(AppContext {
-                build_type: Some(build_type),
                 app_version: Some(version),
                 app_build: Some(build),
                 ..Default::default()

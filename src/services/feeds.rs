@@ -9,16 +9,7 @@ use craftserver::{
     AsI64, DurationExt, Named,
 };
 
-
-
-
-
-use serenity::{
-    http::{
-        Http,
-    },
-    prelude::Context,
-};
+use serenity::{http::Http, prelude::Context};
 use sqlx::{query_as, PgPool};
 use std::{
     backtrace::Backtrace,

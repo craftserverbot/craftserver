@@ -1,20 +1,14 @@
 pub mod commands;
 pub mod services;
 
-use std::{
-    collections::{HashMap},
-    env,
-    panic::{AssertUnwindSafe},
-    sync::Arc,
-};
+use std::{collections::HashMap, env, panic::AssertUnwindSafe, sync::Arc};
 
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
-    configure_sentry_command_info, create_command_options,
-    get_version_string, map_named, AsI64, BuildProfile, INTERNAL_ERROR,
+    configure_sentry_command_info, create_command_options, get_version_string, map_named, AsI64,
+    INTERNAL_ERROR,
 };
 use futures::FutureExt;
-
 
 use serenity::{
     async_trait,
@@ -255,8 +249,8 @@ impl EventHandler for Handler {
             let command_info_handle = self.bot.commands.read().await;
 
             let guild_id = env::var("GUILD_ID");
-            if BuildProfile::get() == BuildProfile::Developer {
-                let guild_id = guild_id.expect("GUILD_ID must be set in developer mode");
+            if env::var("DEBUG").is_ok() {
+                let guild_id = guild_id.expect("GUILD_ID must be set in debug mode");
                 let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
 
                 println!("note: deleting all global-level commands");
@@ -368,16 +362,6 @@ async fn main() {
             "IS NOT"
         }
     );
-
-    #[cfg(not(debug_assertions))]
-    if BuildProfile::get() == BuildProfile::Developer && !env::var("FORCE_DEV_BUILD").is_ok() {
-        panic!("fatal: this developer build in release mode is likely a mistake. run with the FORCE_DEV_BUILD environment variable to override.");
-    }
-
-    #[cfg(not(debug_assertions))]
-    if BuildProfile::get() == BuildProfile::Developer && !env::var("FORCE_DEV_BUILD").is_ok() {
-        panic!("fatal: this official build in debug mode is likely a mistake. run with the FORCE_OFFICIAL_BUILD environment variable to override.");
-    }
 
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");
     let db_url = env::var("DATABASE_URL").expect("Expected a database url in the environment");
