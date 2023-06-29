@@ -1,12 +1,11 @@
-use std::{collections::HashMap};
-
+use std::collections::HashMap;
 
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
 use serde::{Deserialize, Serialize};
 use serenity::{client::Cache, http::Http, prelude::Context};
 
-use crate::{AsU64};
+use crate::AsU64;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FeedIdentity {
@@ -67,7 +66,7 @@ async fn get_channel_name(
     Some(channel.name)
 }
 
-async fn get_feed_name<T>(
+async fn get_feed_name(
     feed: &impl FeedInfo,
     http: impl AsRef<Http>,
     cache: impl AsRef<Cache>,
@@ -91,7 +90,7 @@ pub async fn search_feeds<T: FeedInfo + Serialize + for<'a> Deserialize<'a> + 's
         let http = ctx.http.clone();
         let cache = ctx.cache.clone();
         tokio::spawn(async move {
-            let name = get_feed_name::<T>(&feed, http, cache).await;
+            let name = get_feed_name(&feed, http, cache).await;
             let id = bincode::serialize(&feed).unwrap();
             let id = base91::slice_encode(&id);
             let id = String::from_utf8(id).unwrap();
