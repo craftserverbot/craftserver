@@ -3,6 +3,7 @@ use crate::{
     AsI64, AsU16, AsU64,
 };
 use ansi_term::Style;
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use dashmap::DashMap;
 use elytra_ping::{
     parse::{
@@ -630,7 +631,7 @@ impl<'a> BaseFeedEmbed<'a> {
 fn parse_favicon<'a>(favicon: String) -> Option<AttachmentType<'a>> {
     const IMAGE_BASE: &str = "data:image/png;base64,";
     let image_url = favicon.strip_prefix(IMAGE_BASE)?;
-    let data = base64::decode(image_url).ok()?;
+    let data = BASE64.decode(image_url).ok()?;
     Some(AttachmentType::Bytes {
         data: Cow::Owned(data),
         filename: "favicon.png".to_string(),
