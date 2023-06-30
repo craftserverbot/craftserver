@@ -14,14 +14,12 @@ use serenity::{
     prelude::Context,
 };
 
-use crate::Bot;
-
 use self::{
     create::FeedCreateCommand, delete::FeedDeleteCommand, delete_all::FeedDeleteAllCommand,
     edit::FeedEditCommand, list::FeedListCommand, resend::FeedResendCommand,
 };
-
 use super::{AutocompleteResponse, CommandInfo, CommandResponse, Subcommand};
+use crate::Bot;
 
 mod create;
 mod delete;

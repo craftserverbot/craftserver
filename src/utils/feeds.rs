@@ -1,14 +1,16 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use self::{
-    feed_info::FeedInfo,
-    generic::{Feed, FeedReference},
-};
+use std::collections::HashMap;
+
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
 use serde::Deserialize;
 use serenity::prelude::*;
-use std::collections::HashMap;
+
+use self::{
+    feed_info::FeedInfo,
+    generic::{Feed, FeedReference},
+};
 
 pub mod feed_info;
 pub mod generic;

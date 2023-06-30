@@ -10,11 +10,9 @@ use serenity::{
     prelude::Context,
 };
 
-use crate::{commands::Subcommand, Bot};
-
 use self::{edit_feed::FeedCreateEditFeedCommand, standard_feed::FeedCreateStandardFeedCommand};
-
 use super::CommandResponse;
+use crate::{commands::Subcommand, Bot};
 
 mod edit_feed;
 mod standard_feed;

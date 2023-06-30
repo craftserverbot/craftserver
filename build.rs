@@ -1,5 +1,6 @@
-use cargo_lock::Lockfile;
 use std::{env, path::Path, process::Command};
+
+use cargo_lock::Lockfile;
 
 fn main() {
     // trigger recompilation when a new migration is added

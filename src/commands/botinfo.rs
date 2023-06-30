@@ -11,9 +11,8 @@ use serenity::{
     prelude::Context,
 };
 
-use crate::Bot;
-
 use super::{CommandInfo, CommandResponse};
+use crate::Bot;
 
 const NAME: &str = "bot-info";
 

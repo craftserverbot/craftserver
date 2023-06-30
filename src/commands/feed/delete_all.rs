@@ -14,9 +14,8 @@ use sqlx::{PgPool, QueryBuilder};
 use strum::{EnumMessage, IntoEnumIterator};
 use strum_macros::{EnumIter, EnumMessage, EnumString, IntoStaticStr};
 
-use crate::{commands::Subcommand, Bot};
-
 use super::CommandResponse;
+use crate::{commands::Subcommand, Bot};
 
 const NAME: &str = "delete-all";
 

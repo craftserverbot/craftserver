@@ -2,9 +2,10 @@
 
 use std::{fmt::Display, str::FromStr};
 
-use crate::models::feeds::{EditFeed, StandardFeed};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+
+use crate::models::feeds::{EditFeed, StandardFeed};
 
 /// Feeds are server status messages that automatically update.
 /// There are two types of feeds, standard and edit, which have different methods

@@ -1,33 +1,22 @@
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use craftserver::{
     models::feeds::{parse_address, FeedEmbed, PING_TIMEOUT},
     CommandOptions, Named, INVALID_REQUEST,
 };
-use elytra_ping::{
-    ping_or_timeout,
-};
-
-
+use elytra_ping::ping_or_timeout;
 use serenity::{
-    builder::{CreateApplicationCommand},
+    builder::CreateApplicationCommand,
     model::prelude::{
-        command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction,
+        command::CommandOptionType, interaction::application_command::ApplicationCommandInteraction,
     },
     prelude::Context,
 };
-
-
-
-
-use std::{sync::Arc, time::Duration};
-
 use tokio::{sync::Mutex, time::sleep};
 
-use crate::Bot;
-
 use super::{CommandInfo, CommandResponse};
+use crate::Bot;
 
 const NAME: &str = "view";
 

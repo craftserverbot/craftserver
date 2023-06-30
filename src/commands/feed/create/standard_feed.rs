@@ -15,9 +15,8 @@ use serenity::{
 };
 use sqlx::query;
 
-use crate::{commands::Subcommand, Bot};
-
 use super::CommandResponse;
+use crate::{commands::Subcommand, Bot};
 
 const NAME: &str = "standard-feed";
 

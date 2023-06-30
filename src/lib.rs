@@ -1,3 +1,9 @@
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+    time::Duration,
+};
+
 use sentry::{
     protocol::{AppContext, Context},
     Hub, Level, ScopeGuard,
@@ -13,11 +19,6 @@ use serenity::{
         user::User,
     },
     prelude::RwLock,
-};
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-    time::Duration,
 };
 
 pub mod models;

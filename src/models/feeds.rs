@@ -1,7 +1,10 @@
-use crate::{
-    utils::string::{EscapeMarkdown, GREEN_CIRCLE, RED_CIRCLE},
-    AsI64, AsU16, AsU64,
+use std::{
+    borrow::Cow,
+    fmt::Write,
+    hash::{Hash, Hasher},
+    time::Duration,
 };
+
 use ansi_term::Style;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use dashmap::DashMap;
@@ -34,13 +37,12 @@ use serenity::{
 };
 use server_mappings::get_pretty_name;
 use sqlx::{query, query_as, PgPool};
-use std::{
-    borrow::Cow,
-    fmt::Write,
-    hash::{Hash, Hasher},
-    time::Duration,
-};
 use unindent::unindent;
+
+use crate::{
+    utils::string::{EscapeMarkdown, GREEN_CIRCLE, RED_CIRCLE},
+    AsI64, AsU16, AsU64,
+};
 
 pub static WEBHOOK_TOKEN_CACHE: OnceCell<DashMap<i64, String>> = OnceCell::new();
 

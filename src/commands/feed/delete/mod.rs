@@ -2,9 +2,6 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{create_command_options, CommandOptions, Named};
-
-
-
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -17,14 +14,12 @@ use serenity::{
     prelude::Context,
 };
 
+use self::{edit_feed::FeedDeleteEditFeedCommand, standard_feed::FeedDeleteStandardFeedCommand};
+use super::CommandResponse;
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
-
-use self::{edit_feed::FeedDeleteEditFeedCommand, standard_feed::FeedDeleteStandardFeedCommand};
-
-use super::CommandResponse;
 
 mod edit_feed;
 mod standard_feed;

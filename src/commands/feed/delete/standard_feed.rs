@@ -10,7 +10,6 @@ use craftserver::{
     },
     CommandOptions, Named,
 };
-
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -24,12 +23,11 @@ use serenity::{
 };
 use sqlx::query;
 
+use super::CommandResponse;
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
-
-use super::CommandResponse;
 
 const NAME: &str = "standard-feed";
 

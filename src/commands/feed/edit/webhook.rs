@@ -13,9 +13,7 @@ use craftserver::{
     },
     AsI64, AsU16, AsU64, CommandOptions, Named,
 };
-
 use dashmap::DashMap;
-
 use serde_json::json;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -31,12 +29,11 @@ use serenity::{
 };
 use sqlx::QueryBuilder;
 
+use super::CommandResponse;
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
-
-use super::CommandResponse;
 
 const NAME: &str = "webhook";
 

@@ -1,9 +1,5 @@
-use self::webhook::FeedEditWebhookCommand;
-use super::CommandResponse;
-use crate::{
-    commands::{AutocompleteResponse, Subcommand},
-    Bot,
-};
+use std::{collections::HashMap, sync::Arc};
+
 use async_trait::async_trait;
 use craftserver::{create_command_options, CommandOptions, Named};
 use serenity::{
@@ -17,7 +13,13 @@ use serenity::{
     },
     prelude::Context,
 };
-use std::{collections::HashMap, sync::Arc};
+
+use self::webhook::FeedEditWebhookCommand;
+use super::CommandResponse;
+use crate::{
+    commands::{AutocompleteResponse, Subcommand},
+    Bot,
+};
 
 mod webhook;
 

@@ -9,7 +9,6 @@ use craftserver::{
     INTERNAL_ERROR,
 };
 use futures::FutureExt;
-
 use serenity::{
     async_trait,
     builder::{CreateApplicationCommands, CreateAutocompleteResponse},

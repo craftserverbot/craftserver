@@ -1,11 +1,12 @@
+use async_trait::async_trait;
+use serenity::http::CacheHttp;
+
 use super::generic::Feed;
 use crate::{
     models::feeds::{EditFeed, StandardFeed},
     utils::string::Utf8Truncate,
     AsU64,
 };
-use async_trait::async_trait;
-use serenity::http::CacheHttp;
 
 /// Provides an interface for accessing information
 /// that is available from every type of feed.

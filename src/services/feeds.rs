@@ -1,4 +1,11 @@
-use super::{Service, ShutdownSignal};
+use std::{
+    backtrace::Backtrace,
+    env,
+    error::Error,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
 use async_trait::async_trait;
 use craftserver::{
     models::{
@@ -8,18 +15,11 @@ use craftserver::{
     task_pool::{NamedTaskPool, NamedTaskPoolError},
     AsI64, DurationExt, Named,
 };
-
 use serenity::{http::Http, prelude::Context};
 use sqlx::{query_as, PgPool};
-use std::{
-    backtrace::Backtrace,
-    env,
-    error::Error,
-    sync::Arc,
-    time::{Duration, Instant},
-};
-
 use tokio::{sync::mpsc::error::TryRecvError, time::sleep_until};
+
+use super::{Service, ShutdownSignal};
 
 pub struct FeedsService {
     db_pool: PgPool,

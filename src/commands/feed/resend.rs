@@ -9,7 +9,6 @@ use craftserver::{
     },
     AsI64, CommandOptions, Named,
 };
-
 use serenity::{
     builder::CreateApplicationCommandOption,
     http::Http,
@@ -25,12 +24,11 @@ use serenity::{
 };
 use sqlx::{query, PgPool};
 
+use super::CommandResponse;
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
     Bot,
 };
-
-use super::CommandResponse;
 
 const NAME: &str = "resend";
 
