@@ -1,8 +1,13 @@
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{deserialize_bincode, search_feeds, FeedIdentity},
+    models::feeds::StandardFeed,
+    utils::feeds::{
+        feed_info::FeedInfo,
+        generic::{Feed, FeedReference},
+        search_feeds,
+    },
     CommandOptions, Named,
 };
 
@@ -17,7 +22,7 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::{query, query_as};
+use sqlx::query;
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
@@ -68,17 +73,13 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let options: FeedIdentity =
-            deserialize_bincode(options["feed"].value.as_ref().unwrap().as_str().unwrap())
-                .expect("invalid feed");
+        let feed_bytes = options["feed"].value.as_ref().unwrap().as_str().unwrap();
+        let feed_ref = FeedReference::from_str(feed_bytes).expect("invalid feed");
+        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
+            return Some(":x: This feed no longer exists".into());
+        };
 
-        let FeedIdentity {
-            address,
-            port,
-            channel_id,
-        } = options;
-
-        let address_string = format!("{address}:{port}");
+        let address_string = feed.address_string();
 
         let server_id: i64 = interaction
             .guild_id
@@ -89,9 +90,9 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
 
         let query_result = query!(
             "delete from standard_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
-            address,
-            port,
-            channel_id,
+            feed.address(),
+            feed.port(),
+            feed.channel_id(),
             server_id
         )
         .execute(&self.bot.db_pool)
@@ -114,11 +115,11 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                     message.content(if query_result.rows_affected() == 0 {
                         format!(
                         ":x: Couldn't find any standard-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
-                        &address_string, channel_id
+                        &address_string, feed.channel_id()
                     )
                     } else {format!(
                         ":wastebasket: Deleted a standard-style feed for `{}` in <#{}>",
-                        &address_string, channel_id
+                        &address_string, feed.channel_id()
                     ) })
                 })))
             }
@@ -147,14 +148,12 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                 .try_into()
                 .expect("id too big to store");
 
-            let all_feeds: Vec<FeedIdentity> = query_as!(
-                FeedIdentity,
-                "select ip as address, port, channel_id from standard_feeds where guild_id = $1;",
-                server_id
-            )
-            .fetch_all(&self.bot.db_pool)
-            .await
-            .expect("failed to fetch feeds");
+            let all_feeds = StandardFeed::all_from_guild(&self.bot.db_pool, server_id)
+                .await
+                .expect("failed to fetch edit feeds")
+                .into_iter()
+                .map(Feed::from)
+                .collect();
 
             let search_results = search_feeds(search, all_feeds, ctx).await;
 

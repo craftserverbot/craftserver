@@ -1,6 +1,5 @@
 use crate::{
-    feed_utils::FeedIdentity,
-    string_utils::{EscapeMarkdown, GREEN_CIRCLE, RED_CIRCLE},
+    utils::string::{EscapeMarkdown, GREEN_CIRCLE, RED_CIRCLE},
     AsI64, AsU16, AsU64,
 };
 use ansi_term::Style;
@@ -59,6 +58,7 @@ pub async fn get_webhook_token(http: impl AsRef<Http>, id: i64) -> Option<String
 
 #[derive(Debug)]
 pub struct StandardFeed {
+    pub id: i32,
     pub ip: String,
     pub port: i32,
     pub channel_id: i64,
@@ -77,22 +77,28 @@ impl StandardFeed {
         .fetch_all(db_pool)
         .await
     }
+    pub async fn all_ids_from_guild(
+        db_pool: &PgPool,
+        guild_id: i64,
+    ) -> Result<Vec<i32>, sqlx::Error> {
+        let records = query!(
+            "select id from standard_feeds where guild_id = $1;",
+            guild_id
+        )
+        .fetch_all(db_pool)
+        .await?;
+        Ok(records.into_iter().map(|row| row.id).collect())
+    }
     pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
         query!("select distinct (guild_id) from standard_feeds;")
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
     }
-    pub async fn get(db_pool: &PgPool, identity: FeedIdentity) -> sqlx::Result<Self> {
-        query_as!(
-            Self,
-            "select * from standard_feeds where ip = $1 and port = $2 and channel_id = $3;",
-            identity.address,
-            identity.port,
-            identity.channel_id
-        )
-        .fetch_one(db_pool)
-        .await
+    pub async fn get(db_pool: &PgPool, id: i32) -> sqlx::Result<Self> {
+        query_as!(Self, "select * from standard_feeds where id = $1;", id)
+            .fetch_one(db_pool)
+            .await
     }
 
     pub fn addrs(&self) -> (String, u16) {
@@ -188,6 +194,7 @@ impl StandardFeed {
 impl From<EditFeed> for StandardFeed {
     fn from(value: EditFeed) -> Self {
         Self {
+            id: value.id,
             channel_id: value.channel_id,
             guild_id: value.guild_id,
             ip: value.ip,
@@ -200,6 +207,7 @@ impl From<EditFeed> for StandardFeed {
 
 #[derive(Debug, Clone)]
 pub struct EditFeed {
+    pub id: i32,
     pub ip: String,
     pub port: i32,
     pub channel_id: i64,
@@ -221,22 +229,28 @@ impl EditFeed {
         .fetch_all(db_pool)
         .await
     }
+    pub async fn all_ids_from_guild(
+        db_pool: &PgPool,
+        guild_id: i64,
+    ) -> Result<Vec<i32>, sqlx::Error> {
+        let records = query!(
+            "select id from standard_feeds where guild_id = $1;",
+            guild_id
+        )
+        .fetch_all(db_pool)
+        .await?;
+        Ok(records.into_iter().map(|row| row.id).collect())
+    }
     pub async fn all_guilds(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
         query!("select distinct (guild_id) from edit_feeds;")
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
     }
-    pub async fn get(db_pool: &PgPool, identity: FeedIdentity) -> sqlx::Result<Self> {
-        query_as!(
-            Self,
-            "select * from edit_feeds where ip = $1 and port = $2 and channel_id = $3;",
-            identity.address,
-            identity.port,
-            identity.channel_id
-        )
-        .fetch_one(db_pool)
-        .await
+    pub async fn get(db_pool: &PgPool, id: i32) -> sqlx::Result<Self> {
+        query_as!(Self, "select * from edit_feeds where id = $1;", id)
+            .fetch_one(db_pool)
+            .await
     }
 
     /// Ping the server referenced by this feed and edit the status message with the result.

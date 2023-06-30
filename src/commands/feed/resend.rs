@@ -1,9 +1,12 @@
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{deserialize_bincode, search_feeds, SpecificFeedIdentity},
-    models::feeds::{StandardFeed},
+    models::feeds::StandardFeed,
+    utils::feeds::{
+        generic::{Feed, FeedReference},
+        search_feeds,
+    },
     AsI64, CommandOptions, Named,
 };
 
@@ -15,11 +18,12 @@ use serenity::{
         interaction::{
             application_command::ApplicationCommandInteraction,
             autocomplete::AutocompleteInteraction,
-        }, Message,
+        },
+        Message,
     },
     prelude::Context,
 };
-use sqlx::{query, query_as, PgPool};
+use sqlx::{query, PgPool};
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
@@ -70,50 +74,19 @@ impl Subcommand for FeedResendCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let options = options["feed"].value.as_ref().unwrap().as_str().unwrap();
-        let options: SpecificFeedIdentity = deserialize_bincode(options).expect("invalid feed");
+        let feed_ref = options["feed"].value.as_ref().unwrap().as_str().unwrap();
+        let feed_ref = FeedReference::from_str(feed_ref).expect("invalid feed");
+        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
+            return Some(":x: This feed no longer exists".into());
+        };
 
         let http = ctx.http.clone();
         let db_pool = self.bot.db_pool.clone();
         let interaction = interaction.clone();
         tokio::spawn(async move {
-            async fn activate(
-                http: impl AsRef<Http>,
-                db_pool: PgPool,
-                feed: SpecificFeedIdentity,
-            ) -> Result<Option<Message>, String> {
-                let standard_feed = StandardFeed {
-                    ip: feed.address,
-                    port: feed.port,
-                    channel_id: feed.channel_id,
-                    guild_id: 0, // this is ok because the feed.run() method doesn't require this field
-                    last_data_hash: None,
-                    webhook_id: feed.webhook_id,
-                };
-
-                let res = standard_feed
-                    .run(&http, &db_pool, true)
-                    .await
-                    .map_err(|err| format!(":x: {err}"));
-
-                if feed.is_edit_feed {
-                    if let Ok(Some(message)) = &res {
-                        query!("update edit_feeds set message_id = $1 where channel_id = $2 and ip = $3 and port = $4", message.id.0.to_i64(), feed.channel_id, &standard_feed.ip, feed.port)
-                        .execute(&db_pool)
-                        .await
-                        .unwrap();
-                    }
-                }
-
-                res
-            }
-
-            let response = activate(&http, db_pool, options)
-                .await
-                .err()
-                .unwrap_or_else(|| {
-                    ":white_check_mark: Sent a new message for this status feed.".to_string()
-                });
+            let response = resend(&http, db_pool, feed).await.err().unwrap_or_else(|| {
+                ":white_check_mark: Sent a new message for this status feed.".to_string()
+            });
 
             interaction
                 .create_followup_message(&http, |message| message.content(response))
@@ -139,22 +112,15 @@ impl Subcommand for FeedResendCommand {
                 .and_then(|value| value.as_str())
                 .map(|value| value.to_string())?;
 
-            let server_id: i64 = interaction
+            let guild_id = interaction
                 .guild_id
                 .expect("must be run in a server")
                 .0
                 .to_i64();
 
-            let all_feeds: Vec<SpecificFeedIdentity> = query_as!(
-                SpecificFeedIdentity,
-                r#"select ip as "address!", port as "port!", channel_id as "channel_id!", webhook_id, false as "is_edit_feed!" from standard_feeds where guild_id = $1
-                    union
-                    select ip as "address!", port as "port!", channel_id as "channel_id!", webhook_id, true as "is_edit_feed!" from edit_feeds where guild_id = $1;"#,
-                server_id
-            )
-            .fetch_all(&self.bot.db_pool)
-            .await
-            .expect("failed to fetch feeds");
+            let all_feeds = Feed::all_from_guild(self.bot.db_pool.clone(), guild_id)
+                .await
+                .expect("failed to fetch feeds");
 
             let search_results = search_feeds(search, all_feeds, ctx).await;
 
@@ -169,4 +135,34 @@ impl Subcommand for FeedResendCommand {
 
         None
     }
+}
+
+async fn resend(
+    http: impl AsRef<Http>,
+    db_pool: PgPool,
+    feed: Feed,
+) -> Result<Option<Message>, String> {
+    // use the standard-feed logic to always send a new message instead of editing the old one
+    let is_edit_feed = matches!(feed, Feed::Edit(_));
+    let feed_as_standard = StandardFeed::from(feed);
+
+    let res = feed_as_standard
+        .run(&http, &db_pool, true)
+        .await
+        .map_err(|err| format!(":x: {err}"));
+
+    if is_edit_feed {
+        if let Ok(Some(message)) = &res {
+            query!(
+                "update edit_feeds set message_id = $1 where id = $2",
+                message.id.0.to_i64(),
+                feed_as_standard.id
+            )
+            .execute(&db_pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    res
 }

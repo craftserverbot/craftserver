@@ -1,9 +1,13 @@
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    feed_utils::{deserialize_bincode, search_feeds, SpecificFeedIdentity},
     models::feeds::{FeedEmbed, WEBHOOK_TOKEN_CACHE},
+    utils::feeds::{
+        feed_info::FeedInfo,
+        generic::{Feed, FeedReference},
+        search_feeds,
+    },
     AsI64, AsU16, AsU64, CommandOptions, Named,
 };
 
@@ -22,7 +26,7 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::{query_as, QueryBuilder};
+use sqlx::QueryBuilder;
 
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
@@ -80,9 +84,11 @@ impl Subcommand for FeedEditWebhookCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let feed: SpecificFeedIdentity =
-            deserialize_bincode(options["feed"].value.as_ref().unwrap().as_str().unwrap())
-                .expect("invalid feed");
+        let feed_bytes = options["feed"].value.as_ref().unwrap().as_str().unwrap();
+        let feed_ref = FeedReference::from_str(feed_bytes).expect("invalid feed");
+        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
+            return Some(":x: This feed no longer exists".into());
+        };
         let use_webhooks = options["use-webhooks"]
             .value
             .as_ref()
@@ -93,7 +99,7 @@ impl Subcommand for FeedEditWebhookCommand {
         // first we make sure we have perms to create webhooks
         // and that the channel exists
 
-        let channel_id = feed.channel_id.to_u64();
+        let channel_id = feed.channel_id().to_u64();
         let feed_channel = match ctx.cache.guild_channel(channel_id) {
             Some(channel) => Ok(channel),
             None => ctx
@@ -138,14 +144,14 @@ impl Subcommand for FeedEditWebhookCommand {
         tokio::spawn(async move {
             let webhook = {
                 if use_webhooks {
-                    let mut address_string = feed.address.clone();
+                    let mut address_string = feed.address().to_string();
 
                     // truncate in case someone's huge address is too long for the webhook name
                     utf8_truncate(&mut address_string, 50);
                     let webhook_data = json!({ "name": format!("{address_string} Status Feed") });
                     let webhook = http
                         .create_webhook(
-                            feed.channel_id.to_u64(),
+                            feed.channel_id().to_u64(),
                             &webhook_data,
                             Some(&format!(
                                 "{} enabled webhook mode for a status feed",
@@ -173,8 +179,9 @@ impl Subcommand for FeedEditWebhookCommand {
             // we'll try to delete the webhook, but if it fails, we'll just tell the user to do it themself
             let mut webhook_delete_failed = false;
 
-            let message_id = if feed.is_edit_feed {
-                let embed = FeedEmbed::via_ping((feed.address.clone(), feed.port.to_u16())).await;
+            let message_id = if matches!(feed, Feed::Edit(_)) {
+                let embed =
+                    FeedEmbed::via_ping((feed.address().to_string(), feed.port().to_u16())).await;
                 if let Some(ref webhook) = webhook {
                     let message = embed
                         .webhook(&http, webhook.id.0, webhook.token.clone())
@@ -182,7 +189,7 @@ impl Subcommand for FeedEditWebhookCommand {
                         .unwrap();
                     Some(message.id)
                 } else {
-                    if let Some(webhook_id) = feed.webhook_id {
+                    if let Some(webhook_id) = feed.webhook_id() {
                         let result = if let Some(token) = WEBHOOK_TOKEN_CACHE
                             .get_or_init(DashMap::new)
                             .get(&webhook_id)
@@ -215,7 +222,7 @@ impl Subcommand for FeedEditWebhookCommand {
             };
 
             let mut query = QueryBuilder::new("update ");
-            query.push(if feed.is_edit_feed {
+            query.push(if matches!(feed, Feed::Edit(_)) {
                 "edit_feeds"
             } else {
                 "standard_feeds"
@@ -227,11 +234,11 @@ impl Subcommand for FeedEditWebhookCommand {
                 query.push_bind(message_id.0.to_i64());
             }
             query.push(" where ip = ");
-            query.push_bind(feed.address);
+            query.push_bind(feed.address());
             query.push(" and port = ");
-            query.push_bind(feed.port);
+            query.push_bind(feed.port());
             query.push(" and channel_id = ");
-            query.push_bind(feed.channel_id);
+            query.push_bind(feed.channel_id());
             query
                 .build()
                 .execute(&db_pool)
@@ -280,23 +287,16 @@ impl Subcommand for FeedEditWebhookCommand {
                 .and_then(|value| value.as_str())
                 .map(|value| value.to_string())?;
 
-            let server_id: i64 = interaction
+            let guild_id: i64 = interaction
                 .guild_id
                 .expect("must be run in a server")
                 .0
                 .try_into()
                 .expect("id too big to store");
 
-            let all_feeds: Vec<SpecificFeedIdentity> = query_as!(
-                SpecificFeedIdentity,
-                r#"select ip as "address!", port as "port!", channel_id as "channel_id!", webhook_id, false as "is_edit_feed!" from standard_feeds where guild_id = $1
-                    union
-                    select ip as "address!", port as "port!", channel_id as "channel_id!", webhook_id, true as "is_edit_feed!" from edit_feeds where guild_id = $1;"#,
-                server_id
-            )
-            .fetch_all(&self.bot.db_pool)
-            .await
-            .expect("failed to fetch feeds");
+            let all_feeds = Feed::all_from_guild(self.bot.db_pool.clone(), guild_id)
+                .await
+                .expect("failed to fetch feeds");
 
             let search_results = search_feeds(search, all_feeds, ctx).await;
 

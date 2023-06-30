@@ -20,10 +20,9 @@ use std::{
     time::Duration,
 };
 
-pub mod feed_utils;
 pub mod models;
-pub mod string_utils;
 pub mod task_pool;
+pub mod utils;
 
 pub type CommandOptions<'a> = HashMap<&'a str, &'a CommandDataOption>;
 

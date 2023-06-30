@@ -31,6 +31,13 @@ pub enum CommandResponse<'a> {
     ),
 }
 
+impl<T: ToString> From<T> for CommandResponse<'_> {
+    fn from(s: T) -> Self {
+        let content = s.to_string();
+        Self::Message(Box::new(move |msg| msg.content(content)))
+    }
+}
+
 pub type AutocompleteResponse =
     Box<dyn Send + FnOnce(&mut CreateAutocompleteResponse) -> &mut CreateAutocompleteResponse>;
 

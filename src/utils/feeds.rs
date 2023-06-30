@@ -1,57 +1,21 @@
+//! Utilities for interacting with feeds, including searching for feeds and creating display names.
+
 use std::collections::HashMap;
 
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serenity::{client::Cache, http::Http, prelude::Context};
 
 use crate::AsU64;
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct FeedIdentity {
-    pub address: String,
-    /* : */ pub port: i32,
-    /* in */ pub channel_id: i64,
-}
+use self::{
+    feed_info::FeedInfo,
+    generic::{Feed, FeedReference},
+};
 
-pub trait FeedInfo: Send + Sync {
-    fn address(&self) -> &str;
-    fn port(&self) -> i32;
-    fn channel_id(&self) -> i64;
-}
-
-impl FeedInfo for FeedIdentity {
-    fn address(&self) -> &str {
-        &self.address
-    }
-    fn channel_id(&self) -> i64 {
-        self.channel_id
-    }
-    fn port(&self) -> i32 {
-        self.port
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-pub struct SpecificFeedIdentity {
-    pub is_edit_feed: bool,
-    pub webhook_id: Option<i64>,
-    pub address: String,
-    /* : */ pub port: i32,
-    /* in */ pub channel_id: i64,
-}
-
-impl FeedInfo for SpecificFeedIdentity {
-    fn address(&self) -> &str {
-        &self.address
-    }
-    fn channel_id(&self) -> i64 {
-        self.channel_id
-    }
-    fn port(&self) -> i32 {
-        self.port
-    }
-}
+pub mod feed_info;
+pub mod generic;
 
 async fn get_channel_name(
     id: u64,
@@ -77,12 +41,12 @@ async fn get_feed_name(
         None => "#deleted-channel".to_string(),
     };
 
-    format!("{}:{} in {}", feed.address(), feed.port(), channel_name)
+    format!("{} in {}", feed.address_string(), channel_name)
 }
 
-pub async fn search_feeds<T: FeedInfo + Serialize + for<'a> Deserialize<'a> + 'static>(
+pub async fn search_feeds(
     search: String,
-    feed_list: Vec<T>,
+    feed_list: Vec<Feed>,
     ctx: &Context,
 ) -> Vec<(String, String)> {
     // first we map each feed to their human-readable name and unique ID
@@ -91,13 +55,10 @@ pub async fn search_feeds<T: FeedInfo + Serialize + for<'a> Deserialize<'a> + 's
         let cache = ctx.cache.clone();
         tokio::spawn(async move {
             let name = get_feed_name(&feed, http, cache).await;
-            let id = bincode::serialize(&feed).unwrap();
-            let id = base91::slice_encode(&id);
-            let id = String::from_utf8(id).unwrap();
+            let serialized = bincode::serialize(&FeedReference::from(feed)).unwrap();
+            let ref_string = String::from_utf8(base91::slice_encode(&serialized)).unwrap();
 
-            let _: T = deserialize_bincode(&id).unwrap();
-
-            (name, id)
+            (name, ref_string)
         })
     });
 
