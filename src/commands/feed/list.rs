@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::{fmt::Display, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{CommandOptions, Named};
+use craftserver::{utils::string::Utf8Truncate, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -10,7 +10,7 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::{query_as, PgPool};
+use sqlx::{query::Query, query_as, PgPool, Postgres, QueryBuilder};
 
 use crate::{
     commands::{CommandResponse, Subcommand},
@@ -35,6 +35,18 @@ struct PartialFeed {
     pub channel_id: i64,
 }
 
+impl Display for PartialFeed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let channel_fragment = format!(" in <#{}>", self.channel_id);
+
+        let remaining_chars = 80 - channel_fragment.len();
+        let mut name_fragment = format!("{}:{}", self.ip, self.port);
+        name_fragment.utf8_truncate(remaining_chars);
+
+        write!(f, "`{name_fragment}`{channel_fragment}")
+    }
+}
+
 struct FeedsInfo {
     pub standard: Vec<PartialFeed>,
     pub edit: Vec<PartialFeed>,
@@ -54,29 +66,14 @@ impl Subcommand for FeedListCommand {
             .name(NAME)
             .description("List all status feeds")
             .kind(CommandOptionType::SubCommand)
-            .create_sub_option(|option| {
-                option
-                    .name("channel")
-                    .description("Filter by channel")
-                    .kind(CommandOptionType::Channel)
-                    .channel_types(&[ChannelType::Text])
-            })
     }
 
     async fn run<'a>(
         &self,
         _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
-        options: CommandOptions<'a>,
+        _options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let _channel_id = options.get("channel").and_then(|opt| {
-            opt.value
-                .as_ref()
-                .and_then(|value| value.as_str())
-                .map(|value| value.to_string())
-                .and_then(|value| value.parse::<i64>().ok())
-        }); // TODO: filter using this
-
         let server_id: i64 = interaction
             .guild_id
             .expect("must be run in a server")
@@ -84,14 +81,7 @@ impl Subcommand for FeedListCommand {
             .try_into()
             .expect("id too big to store");
 
-        let Ok(feeds) = get_feeds(&self.bot.db_pool, server_id).await else {
-            return Some(CommandResponse::Message(Box::new(move |message| {
-                message.content(
-                    "Your feed couldn't be saved. Report this in the support server if it continues.."
-                        .to_string(),
-                )
-            })));
-        };
+        let feeds = get_feeds(&self.bot.db_pool, server_id).await.unwrap();
 
         let feed_count = feeds.standard.len() + feeds.edit.len();
 
@@ -110,12 +100,7 @@ impl Subcommand for FeedListCommand {
                                 feeds
                                     .standard
                                     .iter()
-                                    .map(|feed| {
-                                        format!(
-                                            "- `{}:{}` in <#{}>",
-                                            feed.ip, feed.port, feed.channel_id
-                                        )
-                                    })
+                                    .map(|feed| format!("- {feed}"))
                                     .collect::<Vec<String>>()
                                     .join("\n")
                             },
@@ -129,12 +114,7 @@ impl Subcommand for FeedListCommand {
                                 feeds
                                     .edit
                                     .iter()
-                                    .map(|feed| {
-                                        format!(
-                                            "- `{}:{}` in <#{}>",
-                                            feed.ip, feed.port, feed.channel_id
-                                        )
-                                    })
+                                    .map(|feed| format!("- {feed}",))
                                     .collect::<Vec<String>>()
                                     .join("\n")
                             },

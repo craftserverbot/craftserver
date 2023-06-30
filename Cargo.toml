@@ -12,7 +12,7 @@ opt-level = 3
 lto = true
 
 [dependencies]
-async-trait = "0.1.60"
+async-trait = "0.1.68"
 base64 = "0.21.2"
 dotenvy = "0.15.6"
 lazy_static = "1.4.0"

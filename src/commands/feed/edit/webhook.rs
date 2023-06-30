@@ -3,10 +3,13 @@ use std::{str::FromStr, sync::Arc};
 use async_trait::async_trait;
 use craftserver::{
     models::feeds::{FeedEmbed, WEBHOOK_TOKEN_CACHE},
-    utils::feeds::{
-        feed_info::FeedInfo,
-        generic::{Feed, FeedReference},
-        search_feeds,
+    utils::{
+        feeds::{
+            feed_info::FeedInfo,
+            generic::{Feed, FeedReference},
+            search_feeds,
+        },
+        string::Utf8Truncate,
     },
     AsI64, AsU16, AsU64, CommandOptions, Named,
 };
@@ -147,8 +150,11 @@ impl Subcommand for FeedEditWebhookCommand {
                     let mut address_string = feed.address().to_string();
 
                     // truncate in case someone's huge address is too long for the webhook name
-                    utf8_truncate(&mut address_string, 50);
-                    let webhook_data = json!({ "name": format!("{address_string} Status Feed") });
+                    const SUFFIX: &str = " Status Feed";
+                    const ALLOWED_NAME_LEN: usize = 80 - SUFFIX.len();
+                    address_string.utf8_truncate(ALLOWED_NAME_LEN);
+
+                    let webhook_data = json!({ "name": format!("{address_string}{SUFFIX}") });
                     let webhook = http
                         .create_webhook(
                             feed.channel_id().to_u64(),
@@ -309,25 +315,5 @@ impl Subcommand for FeedEditWebhookCommand {
         }
 
         None
-    }
-}
-
-// adapted from https://gist.github.com/dginev/f6da5e94335d545e0a7b
-fn utf8_truncate(input: &mut String, maxsize: usize) {
-    let mut utf8_maxsize = input.len();
-    if utf8_maxsize >= maxsize {
-        // add space for the elipsis
-        utf8_maxsize -= 1;
-        {
-            let mut char_iter = input.char_indices();
-            while utf8_maxsize >= maxsize {
-                utf8_maxsize = match char_iter.next_back() {
-                    Some((index, _)) => index,
-                    _ => 0,
-                };
-            }
-        } // Extra {} wrap to limit the immutable borrow of char_indices()
-        input.truncate(utf8_maxsize);
-        *input += "\u{2026}"; // ... character
     }
 }

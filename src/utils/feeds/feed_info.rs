@@ -1,9 +1,15 @@
-use crate::models::feeds::{EditFeed, StandardFeed};
-
 use super::generic::Feed;
+use crate::{
+    models::feeds::{EditFeed, StandardFeed},
+    utils::string::Utf8Truncate,
+    AsU64,
+};
+use async_trait::async_trait;
+use serenity::http::CacheHttp;
 
 /// Provides an interface for accessing information
 /// that is available from every type of feed.
+#[async_trait]
 pub trait FeedInfo: Send + Sync {
     fn id(&self) -> i32;
     fn channel_id(&self) -> i64;
@@ -14,8 +20,32 @@ pub trait FeedInfo: Send + Sync {
     fn address_string(&self) -> String {
         format!("{}:{}", self.address(), self.port())
     }
+
+    async fn channel_name(&self, ctx: impl CacheHttp) -> Result<String, serenity::Error> {
+        let id = self.channel_id().to_u64();
+        let channel = match ctx.cache().and_then(|cache| cache.guild_channel(id)) {
+            Some(channel) => channel,
+            None => ctx.http().get_channel(id).await?.guild().unwrap(),
+        };
+
+        Ok(channel.name)
+    }
+
+    async fn display_name(&self, ctx: impl CacheHttp) -> String {
+        let channel_fragment = match self.channel_name(&ctx).await {
+            Ok(name) => format!(" in #{name}"),
+            Err(_) => " in #deleted-channel".to_string(),
+        };
+
+        let remaining_chars = 100 - channel_fragment.len();
+        let mut name_fragment = self.address_string();
+        name_fragment.utf8_truncate(remaining_chars);
+
+        format!("{name_fragment}{channel_fragment}")
+    }
 }
 
+#[async_trait]
 impl FeedInfo for Feed {
     fn id(&self) -> i32 {
         match self {
@@ -60,6 +90,7 @@ impl FeedInfo for Feed {
     }
 }
 
+#[async_trait]
 impl FeedInfo for StandardFeed {
     fn address(&self) -> &str {
         &self.ip
@@ -86,6 +117,7 @@ impl FeedInfo for StandardFeed {
     }
 }
 
+#[async_trait]
 impl FeedInfo for EditFeed {
     fn address(&self) -> &str {
         &self.ip

@@ -1,48 +1,17 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use std::collections::HashMap;
-
-use futures::future::join_all;
-use ngrammatic::CorpusBuilder;
-use serde::Deserialize;
-use serenity::{client::Cache, http::Http, prelude::Context};
-
-use crate::AsU64;
-
 use self::{
     feed_info::FeedInfo,
     generic::{Feed, FeedReference},
 };
+use futures::future::join_all;
+use ngrammatic::CorpusBuilder;
+use serde::Deserialize;
+use serenity::prelude::*;
+use std::collections::HashMap;
 
 pub mod feed_info;
 pub mod generic;
-
-async fn get_channel_name(
-    id: u64,
-    http: impl AsRef<Http>,
-    cache: impl AsRef<Cache>,
-) -> Option<String> {
-    let channel = match cache.as_ref().guild_channel(id) {
-        Some(channel) => channel,
-        None => http.as_ref().get_channel(id).await.ok()?.guild().unwrap(),
-    };
-
-    Some(channel.name)
-}
-
-async fn get_feed_name(
-    feed: &impl FeedInfo,
-    http: impl AsRef<Http>,
-    cache: impl AsRef<Cache>,
-) -> String {
-    let channel_id = feed.channel_id().to_u64();
-    let channel_name = match get_channel_name(channel_id, http, cache).await {
-        Some(name) => format!("#{name}"),
-        None => "#deleted-channel".to_string(),
-    };
-
-    format!("{} in {}", feed.address_string(), channel_name)
-}
 
 pub async fn search_feeds(
     search: String,
@@ -51,10 +20,9 @@ pub async fn search_feeds(
 ) -> Vec<(String, String)> {
     // first we map each feed to their human-readable name and unique ID
     let feeds = feed_list.into_iter().map(|feed| {
-        let http = ctx.http.clone();
-        let cache = ctx.cache.clone();
+        let ctx = ctx.clone();
         tokio::spawn(async move {
-            let name = get_feed_name(&feed, http, cache).await;
+            let name = feed.display_name(ctx).await;
             let serialized = bincode::serialize(&FeedReference::from(feed)).unwrap();
             let ref_string = String::from_utf8(base91::slice_encode(&serialized)).unwrap();
 
