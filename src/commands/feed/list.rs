@@ -5,12 +5,11 @@ use craftserver::{utils::string::Utf8Truncate, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
-        command::CommandOptionType,
-        interaction::application_command::ApplicationCommandInteraction, ChannelType,
+        command::CommandOptionType, interaction::application_command::ApplicationCommandInteraction,
     },
     prelude::Context,
 };
-use sqlx::{query::Query, query_as, PgPool, Postgres, QueryBuilder};
+use sqlx::{query_as, PgPool};
 
 use crate::{
     commands::{CommandResponse, Subcommand},
