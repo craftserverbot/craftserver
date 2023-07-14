@@ -8,7 +8,7 @@ export TARGET_CC=$(which x86_64-unknown-linux-gnu-gcc)
 cargo build --target=x86_64-unknown-linux-gnu --release
 
 echo "Deploying to '$1'"
-rsync -Pvz "target/x86_64-unknown-linux-gnu/release/craftserver" "$1:/var/craftserver/craftserver"
+rsync -Pvz "target/x86_64-unknown-linux-gnu/release/craftserver" "root@$1:/var/craftserver/craftserver"
 
 echo "Restarting CraftServer"
 ssh -l root "$1" "systemctl restart craftserver"
