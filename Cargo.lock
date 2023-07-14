@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "craftserver"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "ansi_term",
  "async-trait",
@@ -1749,7 +1749,7 @@ dependencies = [
 [[package]]
 name = "server-mappings"
 version = "0.1.0"
-source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#3f481fda4a7ebe81c266a4299bcd00702b38cbf6"
+source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#3d61f5361c2d0c8657410c6e0143b4d158e556f8"
 dependencies = [
  "phf",
  "phf_codegen",
