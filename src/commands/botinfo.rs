@@ -16,7 +16,9 @@ use crate::Bot;
 
 const NAME: &str = "bot-info";
 
-pub struct BotInfoCommand;
+pub struct BotInfoCommand {
+    bot: Arc<Bot>,
+}
 
 impl Named for BotInfoCommand {
     fn get_name(&self) -> &'static str {
@@ -37,8 +39,8 @@ const SPLASHES: &[&str] = &[
 
 #[async_trait]
 impl CommandInfo for BotInfoCommand {
-    fn new(_bot: Arc<Bot>) -> Self {
-        Self
+    fn new(bot: Arc<Bot>) -> Self {
+        Self { bot }
     }
 
     fn register<'a>(
@@ -52,14 +54,27 @@ impl CommandInfo for BotInfoCommand {
 
     async fn run<'a>(
         &self,
-        _ctx: &Context,
+        ctx: &Context,
         _interaction: &'a ApplicationCommandInteraction,
         _options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
+        let stats = vec![
+            ("Server Count", ctx.cache.guild_count().to_string()),
+            (
+                "Uptime",
+                format!("<t:{}:R>", self.bot.start_time.timestamp()),
+            ),
+        ]
+        .into_iter()
+        .map(|(name, value)| format!("{}: {}", name, value))
+        .collect::<Vec<_>>()
+        .join("\n");
+
         Some(CommandResponse::Message(Box::new(|message| {
             message.embed(|embed| {
                 embed.title("CraftServer").description("CraftServer is an experimental bot for viewing the status of any public Minecraft: Java Edition server. Use the `/view` command to ping a server.")
                     .field("Version Info", get_version_string(), false)
+                    .field("Statistics", stats, false)
                     .footer(|footer| footer.text(format!("Fun fact: {}", SPLASHES.choose(&mut rand::thread_rng()).unwrap())))
             });
 

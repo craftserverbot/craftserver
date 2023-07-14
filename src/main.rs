@@ -3,6 +3,7 @@ pub mod services;
 
 use std::{collections::HashMap, env, panic::AssertUnwindSafe, sync::Arc};
 
+use chrono::{DateTime, Utc};
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
     configure_sentry_command_info, create_command_options, get_version_string, map_named, AsI64,
@@ -39,6 +40,7 @@ pub struct Bot {
     pub services: RwLock<Services>,
     pub db_pool: Pool<Postgres>,
     pub commands: RwLock<Commands>,
+    pub start_time: DateTime<Utc>,
 }
 
 pub struct Services {
@@ -85,6 +87,7 @@ impl Handler {
             db_pool,
             services: RwLock::new(services),
             commands: RwLock::new(HashMap::new()),
+            start_time: Utc::now(),
         });
 
         let mut commands = bot.commands.write().await;

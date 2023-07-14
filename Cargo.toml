@@ -1,6 +1,6 @@
 [package]
 name = "craftserver"
-version = "1.4.1"
+version = "1.5.0"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -62,6 +62,7 @@ sentry = { version = "0.31.3", default-features = false, features = [
 backtrace = "0.3.67"
 phf = { version = "0.11.1", features = ["macros"] }
 indoc = "2.0.0"
+chrono = "0.4.26"
 
 [build-dependencies]
 cargo-lock = "9.0.0"
