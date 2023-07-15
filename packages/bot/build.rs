@@ -8,7 +8,7 @@ fn main() {
 
     let manifest_dir = env::var_os("CARGO_MANIFEST_DIR").unwrap();
     let manifest_dir = Path::new(&manifest_dir);
-    let lockfile = Lockfile::load(manifest_dir.join("Cargo.lock")).unwrap();
+    let lockfile = Lockfile::load(manifest_dir.parent().unwrap().join("Cargo.lock")).unwrap();
 
     let package_git_ref = Command::new("git")
         .args(["rev-parse", "--short", "HEAD"])

@@ -1,14 +1,89 @@
 #!/bin/bash
+
+# Build CraftServer for x86_64-unknown-linux-gnu and deploy to a remote host.
+# This script is intended to be run from the root of the repository, like `./deploy.sh`.
+
 set -e
-read -p "Deploy to '$1'? [enter] "
 
-echo "Building for x86_64-unknown-linux-gnu"
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-unknown-linux-gnu-gcc
-export TARGET_CC=$(which x86_64-unknown-linux-gnu-gcc)
-cargo build --target=x86_64-unknown-linux-gnu --release
+readonly SCRIPT_NAME="$0"
 
-echo "Deploying to '$1'"
-rsync -Pvz "target/x86_64-unknown-linux-gnu/release/craftserver" "root@$1:/var/craftserver/craftserver"
+force=''
+target_host='vps-server'
+quiet=''
+skip_build=''
+dry_run=''
+profile='release'
 
-echo "Restarting CraftServer"
-ssh -l root "$1" "systemctl restart craftserver"
+print() {
+    if [[ -z $quiet ]]; then
+        echo "=> $1"
+    fi
+}
+
+fatal_error() {
+    echo "fatal: $1"
+    exit 1
+}
+
+print_usage() {
+    echo "Usage:"
+    echo "  ${SCRIPT_NAME} [-f] [-q] [-s] [-d] [-H <host>] [-p <profile>]"
+    echo "  ${SCRIPT_NAME} -h"
+    echo "Options:"
+    echo "  -f: force deploy even if there are uncommitted changes"
+    echo "  -q: quiet mode (less output)"
+    echo "  -s: skip build before deploy"
+    echo "  -d: dry run (don't make changes on remote host)"
+    echo "  -H: deploy to <host> over ssh/rsync (default: $target_host)"
+    echo "  -p: build with <profile> (default: $profile)"
+    echo "  -h: print this help message"
+    exit 1
+}
+
+while getopts 'fqsdH:t:h' flag; do
+    case "${flag}" in
+        f)
+            force='true' ;;
+        q)
+            quiet='true' ;;
+        s)
+            print "Skipping build: the most recent artifact will be deployed"
+            skip_build='true' ;;
+        d)
+            print "Dry run: no changes will be made on the remote host"
+            dry_run='true' ;;
+        H)
+            target_host="${OPTARG}" ;;
+        p)
+            profile="${OPTARG}" ;;
+        *)
+            print_usage ;;
+    esac
+done
+
+if [[ -z $force ]] && [[ -n $(git diff --exit-code) || -n $(git diff --cached --exit-code) ]]; then
+    fatal_error "uncommitted changes (use -f to ignore)"
+fi
+
+read -p "Deploy to '${target_host}' using '${profile}'? (Y/n): "
+if [[ $REPLY != 'Y' ]]; then
+    fatal_error "cancelled"
+fi
+
+if [[ -z $skip_build ]]; then
+    print "Building for x86_64-unknown-linux-gnu"
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-unknown-linux-gnu-gcc
+    export TARGET_CC=$(which x86_64-unknown-linux-gnu-gcc)
+    cargo build --target=x86_64-unknown-linux-gnu --profile "${profile}" --package craftserver
+fi
+
+if [[ -n $dry_run ]]; then
+    print "Dry run, exiting"
+    exit 0
+fi
+
+print "Deploying to '${target_host}'"
+rsync -Pvz "./bot/target/x86_64-unknown-linux-gnu/${profile}/craftserver" "root@${target_host}:/var/craftserver/craftserver"
+
+print "Restarting CraftServer"
+ssh -l root "${target_host}" "systemctl restart craftserver"
