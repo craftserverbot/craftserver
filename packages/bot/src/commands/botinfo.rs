@@ -2,6 +2,7 @@ use std::{env, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{get_version_string, CommandOptions, Named};
+use indoc::indoc;
 use rand::seq::SliceRandom;
 use serenity::{
     builder::CreateApplicationCommand,
@@ -72,7 +73,10 @@ impl CommandInfo for BotInfoCommand {
 
         Some(CommandResponse::Message(Box::new(|message| {
             message.embed(|embed| {
-                embed.title("CraftServer").description("CraftServer is an experimental bot for viewing the status of any public Minecraft: Java Edition server. Use the `/view` command to ping a server.")
+                let description = indoc! {"
+                View live information about your favorite Minecraft: Java Edition servers, directly from Discord. Use the `/view` command to ping a server.
+                "};
+                embed.title("CraftServer").description(description)
                     .field("Version Info", get_version_string(), false)
                     .field("Statistics", stats, false)
                     .footer(|footer| footer.text(format!("Fun fact: {}", SPLASHES.choose(&mut rand::thread_rng()).unwrap())))

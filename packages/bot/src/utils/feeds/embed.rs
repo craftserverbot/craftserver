@@ -156,7 +156,7 @@ impl<'a> FeedEmbed<'a> {
                     1. Double check the server address. Even small differences (e.g. `minecraft.net` vs `mynecraft.net`) will cause issues.
                     2. If you own this server, make sure it's online.
                     3. Older versions of the game (pre-1.7) may be incompatible.
-                    4. If you're sure everything's correct, ask for help in the support server.
+                    4. If you're sure everything's correct, ask for help in the support server (/bot-info).
                 "};
 
                 embed
