@@ -8,13 +8,16 @@ use std::{
 
 use async_trait::async_trait;
 use craftserver::{
-    models::{
-        feeds::{EditFeed, StandardFeed},
-        Guild,
-    },
     task_pool::{NamedTaskPool, NamedTaskPoolError},
-    AsI64, DurationExt, Named,
+    utils::feeds::RunnableFeed,
+    DurationExt, Named,
 };
+use craftserver_models::{
+    feeds::{edit::EditFeed, standard::StandardFeed},
+    guild::Guild,
+    GuildItemModel,
+};
+use craftserver_utils::AsI64;
 use serenity::{http::Http, prelude::Context};
 use sqlx::{query_as, PgPool};
 use tokio::{sync::mpsc::error::TryRecvError, time::sleep_until};
@@ -112,7 +115,7 @@ impl FeedsService {
                         _ => break,
                     }
 
-                    let standard_feeds = StandardFeed::all_from_guild(&db_pool, guild).await;
+                    let standard_feeds = StandardFeed::all_in_guild(guild, &db_pool).await;
                     match standard_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
@@ -138,11 +141,11 @@ impl FeedsService {
                     };
 
 
-                    let edit_feeds = EditFeed::all_from_guild(&db_pool, guild).await;
+                    let edit_feeds = EditFeed::all_in_guild(guild, &db_pool).await;
                     match edit_feeds {
                         Ok(feeds) => {
                             for feed in feeds {
-                                if let Err(err) = feed.run(&http, &db_pool).await {
+                                if let Err(err) = feed.run(&http, &db_pool, false).await {
                                     if env::var("DEBUG").is_ok() {
                                         eprintln!("Failed to update edit feed: {err}");
                                     }

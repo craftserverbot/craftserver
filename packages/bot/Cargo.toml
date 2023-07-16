@@ -36,6 +36,8 @@ backtrace.workspace = true
 phf.workspace = true
 indoc.workspace = true
 chrono.workspace = true
+craftserver-utils = { path = "../utils" }
+craftserver-models = { path = "../models" }
 
 [build-dependencies]
 cargo-lock = "9.0.0"

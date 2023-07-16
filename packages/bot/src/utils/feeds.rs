@@ -1,19 +1,163 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
+use async_trait::async_trait;
+use craftserver_models::feeds::{
+    edit::EditFeed,
+    generic::{Feed, FeedReference},
+    standard::StandardFeed,
+    FeedInfo,
+};
+use craftserver_utils::AsU64;
+use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
 use serde::Deserialize;
-use serenity::prelude::*;
-
-use self::{
-    feed_info::FeedInfo,
-    generic::{Feed, FeedReference},
+use serenity::{
+    http::{Http, StatusCode},
+    model::prelude::*,
+    prelude::*,
 };
+use sqlx::PgPool;
 
+use self::{embed::FeedEmbed, feed_info::FeedInfoExt, standard::StandardFeedExt};
+
+pub mod embed;
 pub mod feed_info;
-pub mod generic;
+pub mod standard;
+
+pub const PING_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[async_trait]
+pub trait RunnableFeed: FeedInfo {
+    async fn ping(&self) -> Result<(ServerPingInfo, Duration), PingError> {
+        ping_or_timeout(self.address(), PING_TIMEOUT).await
+    }
+
+    /// Ping the server referenced by this feed and update the status feed
+    ///
+    /// # Arguments
+    ///
+    /// * `force_update` - If enabled, it is guaranteed that changes will be made to the feed on Discord's end
+    ///
+    /// # Returns
+    ///
+    /// If this is a standard feed and a message was sent (either due to the last status being different
+    /// or `force_update` being enabled), returns the message.
+    async fn run(
+        &self,
+        http: &Http,
+        db_pool: &PgPool,
+        force_update: bool,
+    ) -> serenity::Result<Option<Message>>;
+}
+
+#[async_trait]
+impl RunnableFeed for StandardFeed {
+    async fn run(
+        &self,
+        http: &Http,
+        db_pool: &PgPool,
+        force_update: bool,
+    ) -> serenity::Result<Option<Message>> {
+        let ping_info = self.ping().await;
+
+        let should_update = self
+            .check_hash(
+                db_pool,
+                force_update,
+                ping_info.as_ref().ok().map(|ping| &ping.0),
+            )
+            .await;
+
+        if !should_update {
+            return Ok(None);
+        }
+
+        let embed = FeedEmbed::new(self.address(), ping_info);
+
+        let message = match self.webhook_id {
+            Some(webhook_id) => {
+                embed
+                    .webhook(http.as_ref(), webhook_id.to_u64(), None)
+                    .await?
+            }
+            None => embed.message(http, self.channel_id.to_u64().into()).await?,
+        };
+
+        Ok(Some(message))
+    }
+}
+
+#[async_trait]
+impl RunnableFeed for EditFeed {
+    /// Ping the server referenced by this feed and edit the status message with the result.
+    ///
+    /// Skips any last-seen-status checks because editing a message won't spam the channel,
+    /// create unreads, etc.
+    ///
+    /// If the message is known to be deleted, this is a no-op.
+    ///
+    /// # Arguments
+    ///
+    /// * `db_pool` - Used to set [`EditFeed::message_id`] to `None` if the message was deleted
+    async fn run(
+        &self,
+        http: &Http,
+        db_pool: &PgPool,
+        _force_update: bool,
+    ) -> serenity::Result<Option<Message>> {
+        const MSG_DELETED: serenity::Error =
+            serenity::Error::Other("The status message has been deleted");
+        let Some(message_id) = self.message_id else {
+            return Err(MSG_DELETED);
+        };
+
+        let as_std_feed = StandardFeed::from((*self).clone());
+        let ping_info = as_std_feed.ping().await;
+
+        let embed = FeedEmbed::new(as_std_feed.address(), ping_info);
+
+        let res = match self.webhook_id {
+            Some(webhook_id) => {
+                embed
+                    .webhook_edit(
+                        http.as_ref(),
+                        webhook_id.to_u64(),
+                        message_id.to_u64(),
+                        None,
+                    )
+                    .await
+            }
+            None => embed
+                .message_edit(http, self.channel_id.to_u64().into(), message_id.to_u64())
+                .await
+                .map(|_| ()),
+        };
+
+        if let Err(serenity::Error::Http(err)) = &res {
+            if let HttpError::UnsuccessfulRequest(res) = &**err {
+                if res.status_code == StatusCode::NOT_FOUND {
+                    let res = sqlx::query!(
+                        "update edit_feeds set message_id = null where channel_id = $1 and message_id = $2;",
+                        self.channel_id,
+                        message_id
+                    )
+                    .execute(db_pool).await;
+
+                    if let Err(err) = res {
+                        eprintln!("ERROR: Failed to mark edit feed as deleted: {err}");
+                    }
+
+                    return Err(MSG_DELETED);
+                }
+            }
+        }
+
+        res.map(|_| None)
+    }
+}
 
 pub async fn search_feeds(
     search: String,

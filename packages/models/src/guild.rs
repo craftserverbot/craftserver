@@ -1,7 +1,5 @@
 use sqlx::{query, query_as, PgPool};
 
-pub mod feeds;
-
 #[derive(Debug)]
 pub struct Guild {
     pub id: i64,
@@ -15,7 +13,7 @@ impl Guild {
             .await
     }
     pub async fn all_ids(db_pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
-        query!("select (id) from guilds;")
+        query!("select id from guilds;")
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.id).collect())

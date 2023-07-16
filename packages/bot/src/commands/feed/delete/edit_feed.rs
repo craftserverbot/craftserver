@@ -1,14 +1,14 @@
 use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{
-    models::feeds::EditFeed,
-    utils::feeds::{
-        feed_info::FeedInfo,
+use craftserver::{utils::feeds::search_feeds, CommandOptions, Named};
+use craftserver_models::{
+    feeds::{
+        edit::EditFeed,
         generic::{Feed, FeedReference},
-        search_feeds,
+        FeedInfo,
     },
-    CommandOptions, Named,
+    GuildItemModel,
 };
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -88,7 +88,7 @@ impl Subcommand for FeedDeleteEditFeedCommand {
 
         let query_result = query!(
             "delete from edit_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
-            feed.address(),
+            feed.host(),
             feed.port(),
             feed.channel_id(),
             server_id
@@ -134,7 +134,7 @@ impl Subcommand for FeedDeleteEditFeedCommand {
                 .try_into()
                 .expect("id too big to store");
 
-            let all_feeds = EditFeed::all_from_guild(&self.bot.db_pool, server_id)
+            let all_feeds = EditFeed::all_in_guild(server_id, &self.bot.db_pool)
                 .await
                 .expect("failed to fetch edit feeds")
                 .into_iter()

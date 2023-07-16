@@ -1,10 +1,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{
-    models::{feeds::parse_address, Guild},
-    CommandOptions, Named, INVALID_REQUEST,
-};
+use craftserver::{utils::feeds::embed::parse_address, CommandOptions, Named, INVALID_REQUEST};
+use craftserver_models::guild::Guild;
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{

@@ -1,7 +1,7 @@
 use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{models::feeds::parse_address, CommandOptions, Named};
+use craftserver::{utils::feeds::embed::parse_address, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{

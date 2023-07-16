@@ -2,13 +2,17 @@ use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    models::feeds::StandardFeed,
-    utils::feeds::{
-        generic::{Feed, FeedReference},
-        search_feeds,
-    },
-    AsI64, CommandOptions, Named,
+    utils::feeds::{search_feeds, RunnableFeed},
+    CommandOptions, Named,
 };
+use craftserver_models::{
+    feeds::{
+        generic::{Feed, FeedReference},
+        standard::StandardFeed,
+    },
+    GuildItemModel,
+};
+use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
     http::Http,
@@ -116,7 +120,7 @@ impl Subcommand for FeedResendCommand {
                 .0
                 .to_i64();
 
-            let all_feeds = Feed::all_from_guild(self.bot.db_pool.clone(), guild_id)
+            let all_feeds = Feed::all_in_guild(guild_id, &self.bot.db_pool)
                 .await
                 .expect("failed to fetch feeds");
 
@@ -135,17 +139,13 @@ impl Subcommand for FeedResendCommand {
     }
 }
 
-async fn resend(
-    http: impl AsRef<Http>,
-    db_pool: PgPool,
-    feed: Feed,
-) -> Result<Option<Message>, String> {
+async fn resend(http: &Http, db_pool: PgPool, feed: Feed) -> Result<Option<Message>, String> {
     // use the standard-feed logic to always send a new message instead of editing the old one
     let is_edit_feed = matches!(feed, Feed::Edit(_));
     let feed_as_standard = StandardFeed::from(feed);
 
     let res = feed_as_standard
-        .run(&http, &db_pool, true)
+        .run(http, &db_pool, true)
         .await
         .map_err(|err| format!(":x: {err}"));
 

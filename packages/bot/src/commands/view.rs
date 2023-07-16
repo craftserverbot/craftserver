@@ -2,7 +2,10 @@ use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use craftserver::{
-    models::feeds::{parse_address, FeedEmbed, PING_TIMEOUT},
+    utils::feeds::{
+        embed::{parse_address, FeedEmbed},
+        PING_TIMEOUT,
+    },
     CommandOptions, Named, INVALID_REQUEST,
 };
 use elytra_ping::ping_or_timeout;

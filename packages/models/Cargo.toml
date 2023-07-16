@@ -13,3 +13,8 @@ serde.workspace = true
 serde_qs.workspace = true
 snafu.workspace = true
 serde_json.workspace = true
+async-trait.workspace = true
+craftserver-utils = { path = "../utils" }
+tokio.workspace = true
+base91.workspace = true
+bincode.workspace = true

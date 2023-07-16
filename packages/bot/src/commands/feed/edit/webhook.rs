@@ -2,17 +2,21 @@ use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{
-    models::feeds::{FeedEmbed, WEBHOOK_TOKEN_CACHE},
     utils::{
-        feeds::{
-            feed_info::FeedInfo,
-            generic::{Feed, FeedReference},
-            search_feeds,
-        },
+        feeds::{embed::FeedEmbed, search_feeds},
         string::Utf8Truncate,
+        WEBHOOK_TOKEN_CACHE,
     },
-    AsI64, AsU16, AsU64, CommandOptions, Named,
+    CommandOptions, Named,
 };
+use craftserver_models::{
+    feeds::{
+        generic::{Feed, FeedReference},
+        FeedInfo,
+    },
+    GuildItemModel,
+};
+use craftserver_utils::{AsI64, AsU16, AsU64};
 use dashmap::DashMap;
 use serde_json::json;
 use serenity::{
@@ -144,7 +148,7 @@ impl Subcommand for FeedEditWebhookCommand {
         tokio::spawn(async move {
             let webhook = {
                 if use_webhooks {
-                    let mut address_string = feed.address().to_string();
+                    let mut address_string = feed.host().to_string();
 
                     // truncate in case someone's huge address is too long for the webhook name
                     const SUFFIX: &str = " Status Feed";
@@ -184,7 +188,7 @@ impl Subcommand for FeedEditWebhookCommand {
 
             let message_id = if matches!(feed, Feed::Edit(_)) {
                 let embed =
-                    FeedEmbed::via_ping((feed.address().to_string(), feed.port().to_u16())).await;
+                    FeedEmbed::via_ping((feed.host().to_string(), feed.port().to_u16())).await;
                 if let Some(ref webhook) = webhook {
                     let message = embed
                         .webhook(&http, webhook.id.0, webhook.token.clone())
@@ -237,7 +241,7 @@ impl Subcommand for FeedEditWebhookCommand {
                 query.push_bind(message_id.0.to_i64());
             }
             query.push(" where ip = ");
-            query.push_bind(feed.address());
+            query.push_bind(feed.host());
             query.push(" and port = ");
             query.push_bind(feed.port());
             query.push(" and channel_id = ");
@@ -297,7 +301,7 @@ impl Subcommand for FeedEditWebhookCommand {
                 .try_into()
                 .expect("id too big to store");
 
-            let all_feeds = Feed::all_from_guild(self.bot.db_pool.clone(), guild_id)
+            let all_feeds = Feed::all_in_guild(guild_id, &self.bot.db_pool)
                 .await
                 .expect("failed to fetch feeds");
 

@@ -6,9 +6,10 @@ use std::{collections::HashMap, env, panic::AssertUnwindSafe, sync::Arc};
 use chrono::{DateTime, Utc};
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
-    configure_sentry_command_info, create_command_options, get_version_string, map_named, AsI64,
+    configure_sentry_command_info, create_command_options, get_version_string, map_named,
     INTERNAL_ERROR,
 };
+use craftserver_utils::AsI64;
 use futures::FutureExt;
 use serenity::{
     async_trait,

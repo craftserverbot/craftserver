@@ -278,6 +278,8 @@ dependencies = [
  "bincode",
  "cargo-lock",
  "chrono",
+ "craftserver-models",
+ "craftserver-utils",
  "dashmap",
  "dotenvy",
  "elytra-ping",
@@ -307,14 +309,23 @@ dependencies = [
 name = "craftserver-models"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "base91",
+ "bincode",
  "chrono",
+ "craftserver-utils",
  "reqwest",
  "serde",
  "serde_json",
  "serde_qs",
  "snafu",
  "sqlx",
+ "tokio",
 ]
+
+[[package]]
+name = "craftserver-utils"
+version = "0.1.0"
 
 [[package]]
 name = "crc"
