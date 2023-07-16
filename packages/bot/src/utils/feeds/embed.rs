@@ -1,4 +1,8 @@
-use std::{borrow::Cow, fmt::Write, time::Duration};
+use std::{
+    borrow::Cow,
+    fmt::{Display, Write},
+    time::Duration,
+};
 
 use ansi_term::Style;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -30,10 +34,7 @@ use serenity::{
 use server_mappings::get_pretty_name;
 use unindent::unindent;
 
-use crate::utils::{
-    get_webhook_token,
-    string::{EscapeMarkdown, GREEN_CIRCLE, RED_CIRCLE},
-};
+use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 
 use super::PING_TIMEOUT;
 
@@ -109,7 +110,7 @@ impl<'a> FeedEmbed<'a> {
                         if use_short_format {
                             embed = embed.field(
                                 "Players",
-                                format!("{}/{}", players.online, players.max),
+                                PlayerCount(players.online, players.max).to_string(),
                                 true,
                             );
                         }
@@ -201,12 +202,6 @@ impl<'a> FeedEmbed<'a> {
             embed.footer(|footer| footer.text(footer_text));
         }
 
-        let emoji = if matches!(status, VisualFeedStatus::Failure) {
-            RED_CIRCLE
-        } else {
-            GREEN_CIRCLE
-        };
-
         let color = match status {
             VisualFeedStatus::Success => Color::KERBAL,
             VisualFeedStatus::Limited => Color::GOLD,
@@ -214,11 +209,7 @@ impl<'a> FeedEmbed<'a> {
         };
 
         embed
-            .title(
-                MessageBuilder::new()
-                    .push(format!("{} — ", emoji))
-                    .push_safe(pretty_name.unwrap_or(&address_string)),
-            )
+            .title(pretty_name.unwrap_or(&address_string))
             .color(color);
     }
 
@@ -542,4 +533,67 @@ async fn get_webhook_token_if_missing(
         .ok_or(serenity::Error::Other(
             "I don't have permission to manage webhooks in the status feed's channel.",
         ))
+}
+
+struct PlayerCount(u32, u32);
+
+impl PlayerCount {
+    /// Format a number using thin spaces to break up decimals.
+    /// Example: 1 000 000
+    fn format_number(num: u32) -> String {
+        num.to_string()
+            .chars()
+            .rev()
+            .collect::<Vec<_>>()
+            .chunks(3)
+            .map(|chunk| chunk.iter().collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\u{2009}")
+            .chars()
+            .rev()
+            .collect::<String>()
+    }
+}
+
+impl Display for PlayerCount {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (online, max) = (Self::format_number(self.0), Self::format_number(self.1));
+        write!(f, "{online} / {max}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlayerCount;
+
+    #[test]
+    fn test_single_digit() {
+        assert_eq!(PlayerCount::format_number(0), "0");
+        assert_eq!(PlayerCount::format_number(5), "5");
+        assert_eq!(PlayerCount::format_number(9), "9");
+    }
+
+    #[test]
+    fn test_double_digits() {
+        assert_eq!(PlayerCount::format_number(10), "10");
+        assert_eq!(PlayerCount::format_number(42), "42");
+        assert_eq!(PlayerCount::format_number(99), "99");
+    }
+
+    #[test]
+    fn test_triple_digits() {
+        assert_eq!(PlayerCount::format_number(100), "100");
+        assert_eq!(PlayerCount::format_number(123), "123");
+        assert_eq!(PlayerCount::format_number(999), "999");
+    }
+
+    #[test]
+    fn test_large_numbers() {
+        assert_eq!(PlayerCount::format_number(1000), "1\u{2009}000");
+        assert_eq!(PlayerCount::format_number(123456), "123\u{2009}456");
+        assert_eq!(
+            PlayerCount::format_number(987654321),
+            "987\u{2009}654\u{2009}321"
+        );
+    }
 }
