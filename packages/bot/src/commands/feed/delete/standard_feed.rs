@@ -1,7 +1,10 @@
 use std::{str::FromStr, sync::Arc};
 
 use async_trait::async_trait;
-use craftserver::{utils::feeds::search_feeds, CommandOptions, Named};
+use craftserver::{
+    utils::feeds::{search_feeds, FeedReferenceExt},
+    CommandOptions, Named,
+};
 use craftserver_models::{
     feeds::{
         generic::{Feed, FeedReference},
@@ -71,8 +74,9 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let feed_bytes = options["feed"].value.as_ref().unwrap().as_str().unwrap();
-        let feed_ref = FeedReference::from_str(feed_bytes).expect("invalid feed");
+        let Ok(feed_ref) = FeedReference::parse_option(options["feed"]) else {
+            return Some(":thinking: Please select a feed using the autocomplete menu".into());
+        };
         let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
             return Some(":x: This feed no longer exists".into());
         };

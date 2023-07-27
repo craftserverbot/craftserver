@@ -1,6 +1,6 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, str::FromStr, time::Duration};
 
 use async_trait::async_trait;
 use craftserver_models::feeds::{
@@ -16,9 +16,10 @@ use ngrammatic::CorpusBuilder;
 use serde::Deserialize;
 use serenity::{
     http::{Http, StatusCode},
-    model::prelude::*,
+    model::prelude::{interaction::application_command::CommandDataOption, *},
     prelude::*,
 };
+use snafu::{Backtrace, Snafu};
 use sqlx::PgPool;
 
 use self::{embed::FeedEmbed, feed_info::FeedInfoExt, standard::StandardFeedExt};
@@ -156,6 +157,47 @@ impl RunnableFeed for EditFeed {
         }
 
         res.map(|_| None)
+    }
+}
+
+#[derive(Debug, Snafu)]
+pub enum ParseFeedReferenceError {
+    #[snafu(
+        display("Source was not a valid encoded feed: {source}"),
+        context(false)
+    )]
+    Bincode { source: bincode::Error },
+    #[snafu(display("Invalid command option structure: {message}"))]
+    Structure {
+        backtrace: Backtrace,
+        message: String,
+    },
+}
+
+pub trait FeedReferenceExt: Sized {
+    fn parse_option(option: &CommandDataOption) -> Result<Self, ParseFeedReferenceError>;
+}
+
+impl FeedReferenceExt for FeedReference {
+    fn parse_option(option: &CommandDataOption) -> Result<Self, ParseFeedReferenceError> {
+        let data = option
+            .value
+            .as_ref()
+            .ok_or_else(|| {
+                StructureSnafu {
+                    message: "Missing value",
+                }
+                .build()
+            })?
+            .as_str()
+            .ok_or_else(|| {
+                StructureSnafu {
+                    message: "Not a string",
+                }
+                .build()
+            })?;
+
+        Ok(FeedReference::from_str(data)?)
     }
 }
 
