@@ -9,6 +9,7 @@ use craftserver::{
     configure_sentry_command_info, create_command_options, get_version_string, map_named,
     utils::add_support_server_button, INTERNAL_ERROR,
 };
+use craftserver_models::guild::Guild as GuildModel;
 use craftserver_utils::AsI64;
 use futures::FutureExt;
 use serenity::{
@@ -317,6 +318,9 @@ impl EventHandler for Handler {
         if is_new {
             println!("info: joined guild {} (id = {})", guild.name, guild.id);
         }
+        GuildModel::create_if_missing(&self.bot.db_pool, guild.id.0.to_i64())
+            .await
+            .expect("failed to create guild in database");
         let services = self.bot.services.read().await;
         let mut status_feeds = services.status_feed.write().await;
         status_feeds
@@ -324,15 +328,11 @@ impl EventHandler for Handler {
             .await;
     }
 
-    async fn guild_delete(
-        &self,
-        _ctx: Context,
-        incomplete: UnavailableGuild,
-        _full: Option<Guild>,
-    ) {
+    async fn guild_delete(&self, _ctx: Context, incomplete: UnavailableGuild, full: Option<Guild>) {
         println!(
-            "info: a guild has become unavailable (id = {})",
-            incomplete.id
+            "info: a guild has become unavailable (id = {}, name = {:?})",
+            incomplete.id,
+            full.map(|guild| guild.name)
         );
         let services = self.bot.services.read().await;
         let mut status_feeds = services.status_feed.write().await;
