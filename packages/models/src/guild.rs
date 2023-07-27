@@ -4,6 +4,7 @@ use sqlx::{query, query_as, PgPool};
 pub struct Guild {
     pub id: i64,
     pub feed_refresh_mins: i16,
+    pub joined_before_verification: bool,
 }
 
 impl Guild {
