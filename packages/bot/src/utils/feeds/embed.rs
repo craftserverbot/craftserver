@@ -34,9 +34,8 @@ use serenity::{
 use server_mappings::get_pretty_name;
 use unindent::unindent;
 
-use crate::utils::{get_webhook_token, string::EscapeMarkdown};
-
 use super::PING_TIMEOUT;
+use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 
 type EmbedTransformer = Box<dyn Send + FnOnce(&mut CreateEmbed) -> &mut CreateEmbed>;
 

@@ -1,4 +1,4 @@
-use std::{sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{get_version_string, utils::add_support_server_button, CommandOptions, Named};
@@ -6,9 +6,7 @@ use indoc::indoc;
 use rand::seq::SliceRandom;
 use serenity::{
     builder::CreateApplicationCommand,
-    model::prelude::{
-        interaction::application_command::ApplicationCommandInteraction,
-    },
+    model::prelude::interaction::application_command::ApplicationCommandInteraction,
     prelude::Context,
 };
 
