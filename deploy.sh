@@ -83,7 +83,7 @@ if [[ -n $dry_run ]]; then
 fi
 
 print "Deploying to '${target_host}'"
-rsync -Pvz "./bot/target/x86_64-unknown-linux-gnu/${profile}/craftserver" "root@${target_host}:/var/craftserver/craftserver"
+rsync -Pvz "./target/x86_64-unknown-linux-gnu/${profile}/craftserver" "root@${target_host}:/var/craftserver/craftserver"
 
 print "Restarting CraftServer"
 ssh -l root "${target_host}" "systemctl restart craftserver"

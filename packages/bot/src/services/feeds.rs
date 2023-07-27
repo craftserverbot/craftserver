@@ -1,5 +1,4 @@
 use std::{
-    backtrace::Backtrace,
     env,
     error::Error,
     sync::Arc,
@@ -19,10 +18,18 @@ use craftserver_models::{
 };
 use craftserver_utils::AsI64;
 use serenity::{http::Http, prelude::Context};
+use snafu::{Backtrace, Snafu};
 use sqlx::{query_as, PgPool};
 use tokio::{sync::mpsc::error::TryRecvError, time::sleep_until};
 
 use super::{Service, ShutdownSignal};
+
+#[derive(Debug, Snafu)]
+#[snafu(display("Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database."))]
+struct MissingGuildError {
+    guild: i64,
+    backtrace: Backtrace,
+}
 
 pub struct FeedsService {
     db_pool: PgPool,
@@ -97,11 +104,11 @@ impl FeedsService {
                 loop {
                     sleep_until(next_tick.into()).await;
 
-                    let Ok(guild_info) = query_as!(Guild, "select * from guilds where id = $1;", guild)
-                        .fetch_one(&db_pool)
-                        .await else {
-                            eprintln!("ERROR: Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database.");
-                            eprintln!("{}", Backtrace::capture());
+                    let Some(guild_info) = query_as!(Guild, "select * from guilds where id = $1;", guild)
+                        .fetch_optional(&db_pool)
+                        .await
+                        .unwrap() else {
+                            sentry::capture_error(&MissingGuildSnafu { guild }.build());
                             return;
                         };
 

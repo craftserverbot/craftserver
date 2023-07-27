@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
     configure_sentry_command_info, create_command_options, get_version_string, map_named,
-    INTERNAL_ERROR,
+    utils::add_support_server_button, INTERNAL_ERROR,
 };
 use craftserver_utils::AsI64;
 use futures::FutureExt;
@@ -22,6 +22,7 @@ use serenity::{
         gateway::Ready,
         id::GuildId,
         prelude::{
+            component::ButtonStyle,
             interaction::application_command::ApplicationCommandInteraction, Guild,
             UnavailableGuild,
         },
@@ -134,7 +135,9 @@ impl EventHandler for Handler {
                         .unwrap_or_else(|_| {
                             eprintln!("A command panicked - check Sentry for more info");
                             Some(CommandResponse::Message(Box::new(|message| {
-                                message.content(INTERNAL_ERROR.to_string())
+                                message
+                                    .content(INTERNAL_ERROR.to_string())
+                                    .components(add_support_server_button)
                             })))
                         })
                     }
