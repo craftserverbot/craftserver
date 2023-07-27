@@ -22,7 +22,6 @@ use serenity::{
         gateway::Ready,
         id::GuildId,
         prelude::{
-            component::ButtonStyle,
             interaction::application_command::ApplicationCommandInteraction, Guild,
             UnavailableGuild,
         },
