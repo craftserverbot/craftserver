@@ -129,7 +129,6 @@ impl Subcommand for FeedResendCommand {
 
             return Some(Box::new(move |autocomplete| {
                 for (name, id) in search_results.into_iter() {
-                    println!("{name}: {id}");
                     autocomplete.add_string_choice(name, id);
                 }
                 autocomplete
