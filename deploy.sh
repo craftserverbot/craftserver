@@ -65,6 +65,12 @@ if [[ -z $force ]] && [[ -n $(git diff --exit-code) || -n $(git diff --cached --
     fatal_error "uncommitted changes (use -f to ignore)"
 fi
 
+read -p "Enter a release name to make and push a git tag [optional]: "
+if [[ -n $REPLY ]]; then
+    git tag -a "${REPLY}" -m "Release ${REPLY}"
+    git push origin "${REPLY}"
+fi
+
 read -p "Deploy to '${target_host}' using '${profile}'? (Y/n): "
 if [[ $REPLY != 'Y' ]]; then
     fatal_error "cancelled"
