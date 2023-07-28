@@ -3,7 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use craftserver::{
     utils::{
-        feeds::{search_feeds, FeedReferenceExt},
+        feeds::{search_feeds},
         CommandOptionsExt,
     },
     CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,

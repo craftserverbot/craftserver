@@ -3,7 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use craftserver::{
     utils::{
-        feeds::{embed::FeedEmbed, search_feeds, FeedReferenceExt},
+        feeds::{embed::FeedEmbed, search_feeds},
         string::Utf8Truncate,
         CommandOptionsExt, WEBHOOK_TOKEN_CACHE,
     },
