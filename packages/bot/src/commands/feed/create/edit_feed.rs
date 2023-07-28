@@ -2,8 +2,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    utils::feeds::embed::{parse_address, FeedEmbed},
-    CommandOptions, Named, INVALID_REQUEST,
+    utils::{
+        feeds::embed::{parse_address, FeedEmbed},
+        CommandOptionsExt,
+    },
+    CommandOptions, Named,
 };
 use craftserver_models::guild::Guild;
 use craftserver_utils::AsI64;
@@ -69,44 +72,30 @@ impl Subcommand for FeedCreateEditFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
-            return Some(CommandResponse::Message(Box::new(|message| {
-                    message.content(INVALID_REQUEST.to_string())
-                })))
-        };
-
-        let Some(channel_id) = options.get("channel").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string()).and_then(|value| value.parse::<u64>().ok())) else {
-            return Some(CommandResponse::Message(Box::new(|message| {
-                    message.content(INVALID_REQUEST.to_string())
-                })))
-        };
+        let address_string = options.get_str("address").unwrap();
+        let channel_id = options.get_snowflake("channel").unwrap();
 
         let server_id: i64 = interaction
             .guild_id
             .expect("must be run in a server")
             .0
-            .try_into()
-            .expect("id too big to store");
+            .to_i64();
 
-        let channel_id_number: i64 = channel_id.try_into().expect("id too big to store");
+        let channel_id_number = channel_id.to_i64();
         let channel_id = ChannelId::from(channel_id);
 
-        let (address, port) = parse_address(&address_string);
+        let (address, port) = parse_address(address_string);
         let embed = FeedEmbed::via_ping((address.clone(), port)).await;
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
-                return Some(CommandResponse::Message(Box::new(move |message| {
-                message.content(
-                    "Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again."
-                        .to_string(),
-                )
-            })));
-            };
+            return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
+        };
 
         let port: i32 = port.into();
         let message_id: i64 = message.id.0.to_i64();
 
         query!(
-            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) values ($1, $2, $3, $4, $5);",
+            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id)\
+            values ($1, $2, $3, $4, $5);",
             address,
             port,
             channel_id_number,
@@ -134,11 +123,12 @@ impl Subcommand for FeedCreateEditFeedCommand {
             });
         }
 
-        Some(CommandResponse::Message(Box::new(move |message| {
-            message.content(format!(
-                ":white_check_mark: Created an edit-style status feed for `{}` in <#{}>",
-                &address_string, channel_id
-            ))
-        })))
+        Some(
+            format!(
+                ":white_check_mark: Created an edit-style status\
+                feed for `{address_string}` in <#{channel_id}>"
+            )
+            .into(),
+        )
     }
 }

@@ -5,9 +5,9 @@ use craftserver::{
     utils::{
         feeds::{embed::FeedEmbed, search_feeds, FeedReferenceExt},
         string::Utf8Truncate,
-        WEBHOOK_TOKEN_CACHE,
+        CommandOptionsExt, WEBHOOK_TOKEN_CACHE,
     },
-    CommandOptions, Named,
+    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
 use craftserver_models::{
     feeds::{
@@ -88,19 +88,13 @@ impl Subcommand for FeedEditWebhookCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Ok(feed_ref) = FeedReference::parse_option(options["feed"]) else {
-            return Some(":thinking: Please select a feed using the autocomplete menu".into());
+        let Ok(feed_ref) = options.get_from_str::<FeedReference>("feed") else {
+            return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
-            return Some(":x: This feed no longer exists".into());
+        let Ok(feed) = feed_ref.unwrap().fetch(&self.bot.db_pool).await else {
+            return Some(MISSING_FEED.into());
         };
-
-        let use_webhooks = options["use-webhooks"]
-            .value
-            .as_ref()
-            .unwrap()
-            .as_bool()
-            .unwrap();
+        let use_webhooks = options.get_bool("use-webhooks").unwrap();
 
         // first we make sure we have perms to create webhooks
         // and that the channel exists
@@ -136,10 +130,7 @@ impl Subcommand for FeedEditWebhookCommand {
         }
 
         if let Some(msg) = err_msg {
-            let msg = msg.to_owned();
-            return Some(CommandResponse::Message(Box::new(|message| {
-                message.content(msg)
-            })));
+            return Some(msg.into());
         }
 
         // now we defer the command and move into another task

@@ -122,7 +122,7 @@ impl EventHandler for Handler {
                         interaction: &'a ApplicationCommandInteraction,
                     ) -> Option<CommandResponse<'a>> {
                         let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
-                            return Some(CommandResponse::Message(Box::new(|message| message.content("not implemented :(".to_string()))));
+                            return Some("This command is currently unavailable - please try again in a few moments.".into());
                         };
 
                         AssertUnwindSafe(command_info.run(

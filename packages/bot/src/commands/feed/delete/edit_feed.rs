@@ -2,8 +2,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    utils::feeds::{search_feeds, FeedReferenceExt},
-    CommandOptions, Named,
+    utils::{
+        feeds::{search_feeds, FeedReferenceExt},
+        CommandOptionsExt,
+    },
+    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
 use craftserver_models::{
     feeds::{
@@ -74,11 +77,11 @@ impl Subcommand for FeedDeleteEditFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Ok(feed_ref) = FeedReference::parse_option(options["feed"]) else {
-            return Some(":thinking: Please select a feed using the autocomplete menu".into());
+        let Ok(feed_ref) = options.get_from_str::<FeedReference>("feed") else {
+            return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
-            return Some(":x: This feed no longer exists".into());
+        let Ok(feed) = feed_ref.unwrap().fetch(&self.bot.db_pool).await else {
+            return Some(MISSING_FEED.into());
         };
 
         let address_string = feed.address_string();
@@ -101,19 +104,20 @@ impl Subcommand for FeedDeleteEditFeedCommand {
         .await.unwrap();
 
         println!("Deleted edit feed for {address_string}");
-
-        Some(CommandResponse::Message(Box::new(move |message| {
-            message.content(if query_result.rows_affected() == 0 {
-                format!(
-                ":x: Couldn't find any edit-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
-                &address_string, feed.channel_id()
-                )
-            } else {
-                format!(
+        let response = if query_result.rows_affected() == 0 {
+            format!(
+            ":x: Couldn't find any edit-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
+            &address_string, feed.channel_id()
+            )
+        } else {
+            format!(
                 ":wastebasket: Deleted an edit-style feed for `{}` in <#{}>",
-                &address_string, feed.channel_id()
-            ) })
-        })))
+                &address_string,
+                feed.channel_id()
+            )
+        };
+
+        Some(response.into())
     }
 
     async fn autocomplete<'a>(

@@ -2,8 +2,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    utils::feeds::{search_feeds, FeedReferenceExt, RunnableFeed},
-    CommandOptions, Named,
+    utils::{
+        feeds::{search_feeds, FeedReferenceExt, RunnableFeed},
+        CommandOptionsExt,
+    },
+    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
 use craftserver_models::{
     feeds::{
@@ -76,11 +79,11 @@ impl Subcommand for FeedResendCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Ok(feed_ref) = FeedReference::parse_option(options["feed"]) else {
-            return Some(":thinking: Please select a feed using the autocomplete menu".into());
+        let Ok(feed_ref) = options.get_from_str::<FeedReference>("feed") else {
+            return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
-            return Some(":x: This feed no longer exists".into());
+        let Ok(feed) = feed_ref.unwrap().fetch(&self.bot.db_pool).await else {
+            return Some(MISSING_FEED.into());
         };
 
         let http = ctx.http.clone();

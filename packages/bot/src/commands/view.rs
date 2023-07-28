@@ -2,11 +2,14 @@ use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use craftserver::{
-    utils::feeds::{
-        embed::{parse_address, FeedEmbed},
-        PING_TIMEOUT,
+    utils::{
+        feeds::{
+            embed::{parse_address, FeedEmbed},
+            PING_TIMEOUT,
+        },
+        CommandOptionsExt,
     },
-    CommandOptions, Named, INVALID_REQUEST,
+    CommandOptions, Named,
 };
 use elytra_ping::ping_or_timeout;
 use serenity::{
@@ -59,11 +62,7 @@ impl CommandInfo for ViewCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Some(address_string) = options.get("address").and_then(|opt| opt.value.as_ref().and_then(|value| value.as_str()).map(|value| value.to_string())) else {
-            return Some(CommandResponse::Message(Box::new(|message| {
-                    message.content(INVALID_REQUEST.to_string())
-                })))
-        };
+        let address_string = options.get_string("address").unwrap();
 
         #[derive(PartialEq, Eq)]
         enum ResponseState {

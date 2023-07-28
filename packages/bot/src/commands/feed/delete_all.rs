@@ -1,7 +1,11 @@
-use std::{str::FromStr, sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{utils::feeds::embed::parse_address, CommandOptions, Named};
+use craftserver::{
+    utils::{feeds::embed::parse_address, CommandOptionsExt},
+    CommandOptions, Named, INVALID_AUTOCOMPLETION,
+};
+use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -86,28 +90,15 @@ impl Subcommand for FeedDeleteAllCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let address_string = options.get("address").and_then(|opt| {
-            opt.value
-                .as_ref()
-                .and_then(|value| value.as_str())
-                .map(ToString::to_string)
-        });
+        let address_string = options.get_string("address");
 
-        let channel_id: Option<i64> = options.get("channel").and_then(|opt| {
-            opt.value
-                .as_ref()
-                .and_then(|value| value.as_str())
-                .map(ToString::to_string)
-                .and_then(|value| value.parse::<u64>().ok())
-                .map(|value| value.try_into().expect("id too big to store"))
-        });
+        let channel_id = options
+            .get_str("channel")
+            .map(|opt| opt.parse::<u64>().unwrap().to_i64());
 
-        let style = options.get("style").and_then(|opt| {
-            opt.value
-                .as_ref()
-                .and_then(|value| value.as_str())
-                .and_then(|value| FeedStyle::from_str(value).ok())
-        });
+        let Ok(style) = options.get_from_str::<FeedStyle>("style") else {
+            return Some(INVALID_AUTOCOMPLETION.into());
+        };
 
         let server_id: i64 = interaction
             .guild_id
@@ -150,9 +141,7 @@ impl Subcommand for FeedDeleteAllCommand {
             .await;
         }
 
-        Some(CommandResponse::Message(Box::new(move |message| {
-            message.content(format!("Deleted {num_affected} status feed(s)."))
-        })))
+        Some(format!("Deleted {num_affected} status feed(s).").into())
     }
 }
 

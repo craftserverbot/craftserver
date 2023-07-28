@@ -2,8 +2,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use craftserver::{
-    utils::feeds::{search_feeds, FeedReferenceExt},
-    CommandOptions, Named,
+    utils::{
+        feeds::{search_feeds, FeedReferenceExt},
+        CommandOptionsExt,
+    },
+    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
 use craftserver_models::{
     feeds::{
@@ -74,11 +77,11 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Ok(feed_ref) = FeedReference::parse_option(options["feed"]) else {
-            return Some(":thinking: Please select a feed using the autocomplete menu".into());
+        let Ok(feed_ref) = options.get_from_str::<FeedReference>("feed") else {
+            return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
-            return Some(":x: This feed no longer exists".into());
+        let Ok(feed) = feed_ref.unwrap().fetch(&self.bot.db_pool).await else {
+            return Some(MISSING_FEED.into());
         };
 
         let address_string = feed.address_string();
@@ -98,34 +101,24 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
             server_id
         )
         .execute(&self.bot.db_pool)
-        .await;
+        .await
+        .unwrap();
 
-        match query_result {
-            Err(err) => {
-                eprintln!("Failed to delete channel feed: {err}");
-                Some(CommandResponse::Message(Box::new(move |message| {
-                    message.content(
-                        "Your feed couldn't be deleted. Report this in the support server if it continues."
-                            .to_string(),
-                    )
-                })))
-            }
-            Ok(query_result) => {
-                println!("Deleted status feed for {address_string}");
+        println!("Deleted status feed for {address_string}");
 
-                Some(CommandResponse::Message(Box::new(move |message| {
-                    message.content(if query_result.rows_affected() == 0 {
-                        format!(
-                        ":x: Couldn't find any standard-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
-                        &address_string, feed.channel_id()
-                    )
-                    } else {format!(
-                        ":wastebasket: Deleted a standard-style feed for `{}` in <#{}>",
-                        &address_string, feed.channel_id()
-                    ) })
-                })))
-            }
-        }
+        let response = if query_result.rows_affected() == 0 {
+            format!(
+            ":x: Couldn't find any standard-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
+            &address_string, feed.channel_id()
+        )
+        } else {
+            format!(
+                ":wastebasket: Deleted a standard-style feed for `{}` in <#{}>",
+                &address_string,
+                feed.channel_id()
+            )
+        };
+        Some(response.into())
     }
 
     async fn autocomplete<'a>(
