@@ -6,7 +6,6 @@ use craftserver::{
     utils::{add_support_server_button, CommandOptionsExt},
     CommandOptions, Named,
 };
-use indoc::indoc;
 use psutil::{cpu::CpuPercentCollector, memory};
 use rand::seq::SliceRandom;
 use serenity::{
@@ -37,12 +36,15 @@ impl Named for BotInfoCommand {
 const SPLASHES: &[&str] = &[
     "June 30th is international friendship day.",
     "Minecraft was released in 2011.",
-    "You can play of Minecraft Classic at https://classic.minecraft.net",
+    "You can play a version of Minecraft Classic at https://classic.minecraft.net",
     "China has its own version of Minecraft.",
     "Infinity is one of the rarest enchantments.",
     "CraftServer is a Discord bot, not a Minecraft bot.",
     "Minecraft: Education Edition has a type of potion called Cures.",
     "There are Minecraft LEGOs, but no LEGOs in Minecraft.",
+    "The creeper was a mistake.",
+    "Minecraft was officially released on November 18, 2011.",
+    "There are more than 18 quintillion possible Minecraft worlds.",
 ];
 
 #[async_trait]
