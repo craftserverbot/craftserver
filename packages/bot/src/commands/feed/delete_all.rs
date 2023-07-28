@@ -164,7 +164,7 @@ async fn delete_all_feeds(
     }
 
     if let Some((address, port)) = address {
-        query_builder.push(" and address = ");
+        query_builder.push(" and ip = ");
         query_builder.push_bind(address);
         query_builder.push(" and port = ");
         query_builder.push_bind(port);
