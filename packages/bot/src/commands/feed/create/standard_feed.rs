@@ -111,7 +111,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
         }
 
         Some(format!(
-            ":white_check_mark: Created a standard-style status feed for `{address_string}` in <#{channel_id}>.\
+            ":white_check_mark: Created a standard-style status feed for `{address_string}` in <#{channel_id}>. \
             A status update will be posted every few minutes, and you can send one immediately with `/feed resend`.",
         ).into())
     }

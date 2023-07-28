@@ -1,14 +1,22 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use craftserver::{get_version_string, utils::add_support_server_button, CommandOptions, Named};
+use craftserver::{
+    get_version_string,
+    utils::{add_support_server_button, CommandOptionsExt},
+    CommandOptions, Named,
+};
 use indoc::indoc;
+use psutil::{cpu::CpuPercentCollector, memory};
 use rand::seq::SliceRandom;
 use serenity::{
     builder::CreateApplicationCommand,
-    model::prelude::interaction::application_command::ApplicationCommandInteraction,
+    model::prelude::{
+        command::CommandOptionType, interaction::application_command::ApplicationCommandInteraction,
+    },
     prelude::Context,
 };
+use tokio::sync::RwLock;
 
 use super::{CommandInfo, CommandResponse};
 use crate::Bot;
@@ -17,6 +25,7 @@ const NAME: &str = "bot-info";
 
 pub struct BotInfoCommand {
     bot: Arc<Bot>,
+    cpu_load: RwLock<CpuPercentCollector>,
 }
 
 impl Named for BotInfoCommand {
@@ -39,7 +48,10 @@ const SPLASHES: &[&str] = &[
 #[async_trait]
 impl CommandInfo for BotInfoCommand {
     fn new(bot: Arc<Bot>) -> Self {
-        Self { bot }
+        Self {
+            bot,
+            cpu_load: RwLock::new(CpuPercentCollector::new().unwrap()),
+        }
     }
 
     fn register<'a>(
@@ -49,35 +61,71 @@ impl CommandInfo for BotInfoCommand {
         command
             .name(NAME)
             .description("View basic information about the bot")
+            .create_option(|opt| {
+                opt.name("verbose")
+                    .description("Show extra technical information")
+                    .kind(CommandOptionType::Boolean)
+            })
     }
 
     async fn run<'a>(
         &self,
         ctx: &Context,
         _interaction: &'a ApplicationCommandInteraction,
-        _options: CommandOptions<'a>,
+        options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
+        let verbose = options.get_bool("verbose").unwrap_or(false);
+
+        macro_rules! kv_list {
+            ($vec:expr) => {
+                $vec.into_iter()
+                    .map(|(name, value)| format!("{}: {}", name, value))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+        }
+
         let stats = vec![
             ("Server Count", ctx.cache.guild_count().to_string()),
             (
                 "Uptime",
                 format!("<t:{}:R>", self.bot.start_time.timestamp()),
             ),
-        ]
-        .into_iter()
-        .map(|(name, value)| format!("{}: {}", name, value))
-        .collect::<Vec<_>>()
-        .join("\n");
+        ];
 
-        Some(CommandResponse::Message(Box::new(|message| {
+        let resources = vec![
+            (
+                "CPU Load",
+                format!("{:.0}%", self.cpu_load.write().await.cpu_percent().unwrap()),
+            ),
+            (
+                "Memory Load",
+                format!("{:.0}%", memory::virtual_memory().unwrap().percent()),
+            ),
+        ];
+
+        Some(CommandResponse::Message(Box::new(move |message| {
             message.embed(|embed| {
-                let description = indoc! {"
-                View live information about your favorite Minecraft: Java Edition servers, directly from Discord. Use the `/view` command to ping a server.
-                "};
-                embed.title("CraftServer").description(description)
-                    .field("Version Info", get_version_string(), false)
-                    .field("Statistics", stats, false)
-                    .footer(|footer| footer.text(format!("Fun fact: {}", SPLASHES.choose(&mut rand::thread_rng()).unwrap())))
+                let description = "View live information about your favorite \
+                    Minecraft: Java Edition servers, directly from Discord. \
+                    Use the `/view` command to ping a server.";
+
+                if verbose {
+                    embed
+                        .field("Statistics", kv_list!(stats), false)
+                        .field("Resources", kv_list!(resources), false)
+                        .field("Version Info", get_version_string(), false);
+                }
+
+                embed
+                    .title("CraftServer")
+                    .description(description)
+                    .footer(|footer| {
+                        footer.text(format!(
+                            "Fun fact: {}",
+                            SPLASHES.choose(&mut rand::thread_rng()).unwrap()
+                        ))
+                    })
             });
 
             message.components(add_support_server_button);

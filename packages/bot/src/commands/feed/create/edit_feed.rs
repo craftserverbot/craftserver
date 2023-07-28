@@ -94,7 +94,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let message_id: i64 = message.id.0.to_i64();
 
         query!(
-            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id)\
+            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) \
             values ($1, $2, $3, $4, $5);",
             address,
             port,
@@ -125,7 +125,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
 
         Some(
             format!(
-                ":white_check_mark: Created an edit-style status\
+                ":white_check_mark: Created an edit-style status \
                 feed for `{address_string}` in <#{channel_id}>"
             )
             .into(),

@@ -39,6 +39,8 @@ indoc.workspace = true
 chrono.workspace = true
 craftserver-utils = { path = "../utils" }
 craftserver-models = { path = "../models" }
+psutil.workspace = true
+
 [build-dependencies]
 cargo-lock = "9.0.0"
 dotenvy.workspace = true

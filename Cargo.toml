@@ -62,6 +62,7 @@ reqwest = { version = "0.11.18", features = [
 ], default-features = false }
 serde_qs = { version = "0.12.0" }
 snafu = "0.7.5"
+psutil = "3.2.2"
 
 [profile.dev.package.sqlx-macros]
 opt-level = 3
