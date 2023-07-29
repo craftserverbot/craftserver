@@ -107,6 +107,7 @@ pub trait Subcommand: Sync + Send + Named {
         Vec::new()
     }
 
+    /// Get the subcommands from the subcommands method mapped by their name to their value
     fn get_subcommands(bot: Arc<Bot>) -> HashMap<&'static str, Box<dyn Subcommand>>
     where
         Self: Sized,

@@ -23,13 +23,15 @@ use crate::{commands::Subcommand, Bot};
 
 const NAME: &str = "delete-all";
 
-#[derive(Debug, EnumIter, EnumString, EnumMessage, PartialEq, Eq, IntoStaticStr)]
+#[derive(Debug, Clone, EnumIter, EnumString, EnumMessage, PartialEq, Eq, IntoStaticStr)]
 #[strum(serialize_all = "kebab-case")]
 enum FeedStyle {
-    #[strum(message = "Standard-style Feeds")]
+    #[strum(message = "Standard-style feed")]
     Standard,
-    #[strum(message = "Edit-style Feeds")]
+    #[strum(message = "Edit-style feed")]
     Edit,
+    #[strum(message = "Sidebar-style feed")]
+    Sidebar,
 }
 
 pub struct FeedDeleteAllCommand {
@@ -119,7 +121,11 @@ impl Subcommand for FeedDeleteAllCommand {
 
         let mut num_affected = 0;
 
-        if style != Some(FeedStyle::Standard) {
+        if style
+            .clone()
+            .map(|style| style == FeedStyle::Standard)
+            .unwrap_or(true)
+        {
             num_affected += delete_all_feeds(
                 &self.bot.db_pool,
                 "standard_feeds",
@@ -130,7 +136,11 @@ impl Subcommand for FeedDeleteAllCommand {
             .await;
         }
 
-        if style != Some(FeedStyle::Edit) {
+        if style
+            .clone()
+            .map(|style| style == FeedStyle::Edit)
+            .unwrap_or(true)
+        {
             num_affected += delete_all_feeds(
                 &self.bot.db_pool,
                 "edit_feeds",
@@ -141,7 +151,30 @@ impl Subcommand for FeedDeleteAllCommand {
             .await;
         }
 
-        Some(format!("Deleted {num_affected} status feed(s).").into())
+        if style
+            .clone()
+            .map(|style| style == FeedStyle::Sidebar)
+            .unwrap_or(true)
+        {
+            num_affected += delete_all_feeds(
+                &self.bot.db_pool,
+                "sidebar_feeds",
+                server_id,
+                None,
+                address_info,
+            )
+            .await;
+        }
+
+        Some(
+            format!(
+                "Deleted {num_affected} {}(s).",
+                style
+                    .and_then(|style| style.get_message())
+                    .unwrap_or("status feed")
+            )
+            .into(),
+        )
     }
 }
 

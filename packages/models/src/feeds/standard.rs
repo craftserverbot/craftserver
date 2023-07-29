@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 
 use async_trait::async_trait;
+use snafu::{Backtrace, Snafu};
 use sqlx::{query, query_as, PgPool};
 
-use super::{edit::EditFeed, FeedInfo};
+use super::{edit::EditFeed, generic::Feed, FeedInfo};
 use crate::{GuildItemModel, IdModel};
 
 #[derive(Debug)]
@@ -72,6 +73,25 @@ impl From<EditFeed> for StandardFeed {
     }
 }
 
+#[derive(Debug, Snafu)]
+#[snafu(display("Cannot cast to a standard feed because the underlying type does not use Discord messages to convey status."))]
+pub struct DoesNotUseMessagesError {
+    feed: Feed,
+    backtrace: Backtrace,
+}
+
+impl TryFrom<Feed> for StandardFeed {
+    type Error = DoesNotUseMessagesError;
+
+    fn try_from(value: Feed) -> Result<Self, Self::Error> {
+        match value {
+            Feed::Standard(feed) => Ok(feed),
+            Feed::Edit(feed) => Ok(feed.into()),
+            Feed::Sidebar(feed) => Err(DoesNotUseMessagesSnafu { feed }.build()),
+        }
+    }
+}
+
 #[async_trait]
 impl FeedInfo for StandardFeed {
     fn host(&self) -> &str {
@@ -96,5 +116,9 @@ impl FeedInfo for StandardFeed {
 
     fn guild_id(&self) -> i64 {
         self.guild_id
+    }
+
+    fn uses_messages(&self) -> bool {
+        true
     }
 }

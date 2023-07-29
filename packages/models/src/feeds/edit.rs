@@ -83,4 +83,8 @@ impl FeedInfo for EditFeed {
     fn guild_id(&self) -> i64 {
         self.guild_id
     }
+
+    fn uses_messages(&self) -> bool {
+        true
+    }
 }

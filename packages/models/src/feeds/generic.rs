@@ -4,40 +4,49 @@ use std::{collections::HashSet, fmt::Display, str::FromStr};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use sqlx::{query, PgPool};
+use sqlx::PgPool;
 
-use super::{edit::EditFeed, standard::StandardFeed, FeedInfo};
+use super::{edit::EditFeed, sidebar::SidebarFeed, standard::StandardFeed, FeedInfo};
 use crate::{GuildItemModel, IdModel};
 
 /// Feeds are server status messages that automatically update.
 /// There are two types of feeds, standard and edit, which have different methods
 /// of publishing status updates. This enum allows for both types of feeds to be
 /// handled in the same way.
+#[derive(Debug)]
 pub enum Feed {
     Standard(StandardFeed),
     Edit(EditFeed),
+    Sidebar(SidebarFeed),
 }
 
 macro_rules! combine_feed_vecs {
-    (standard = $standard:expr, edit = $edit:expr $(,)*) => {{
-        let mut feeds = Vec::with_capacity($standard.len() + $edit.len());
+    (standard = $standard:expr, edit = $edit:expr, sidebar = $sidebar:expr $(,)*) => {{
+        let mut feeds = Vec::with_capacity($standard.len() + $edit.len() + $sidebar.len());
         feeds.extend($standard.into_iter().map(Self::Standard));
         feeds.extend($edit.into_iter().map(Self::Edit));
+        feeds.extend($sidebar.into_iter().map(Self::Sidebar));
 
         feeds
     }};
 }
 
 impl Feed {
-    pub async fn id_is_edit_feed(id: i32, db_pool: &PgPool) -> sqlx::Result<bool> {
-        let res = query!(
-            r#"select true as "is_edit_feed!" from edit_feeds where id = $1
-            union select false as "is_edit_feed!" from standard_feeds where id = $1;"#,
-            id
-        )
-        .fetch_one(db_pool)
-        .await?;
-        Ok(res.is_edit_feed)
+    /// Fetches all feeds from a guild that use messages to convey status (not sidebar feeds).
+    pub async fn all_message_feeds_in_guild(
+        guild_id: i64,
+        db_pool: &PgPool,
+    ) -> sqlx::Result<Vec<Self>> {
+        let (standard_feeds, edit_feeds) = tokio::try_join!(
+            async move { StandardFeed::all_in_guild(guild_id, db_pool).await },
+            async move { EditFeed::all_in_guild(guild_id, db_pool).await }
+        )?;
+
+        Ok(combine_feed_vecs!(
+            standard = standard_feeds,
+            edit = edit_feeds,
+            sidebar = Vec::<SidebarFeed>::new(),
+        ))
     }
 }
 
@@ -65,49 +74,43 @@ impl IdModel for Feed {
 impl GuildItemModel for Feed {
     /// Fetches all feeds from a guild, regardless of type.
     async fn all_in_guild(guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<Vec<Self>> {
-        let (standard_feeds, edit_feeds) = tokio::try_join!(
+        let (standard_feeds, edit_feeds, sidebar_feeds) = tokio::try_join!(
             async move { StandardFeed::all_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_in_guild(guild_id, db_pool).await }
+            async move { EditFeed::all_in_guild(guild_id, db_pool).await },
+            async move { SidebarFeed::all_in_guild(guild_id, db_pool).await }
         )?;
 
         Ok(combine_feed_vecs!(
             standard = standard_feeds,
-            edit = edit_feeds
+            edit = edit_feeds,
+            sidebar = sidebar_feeds,
         ))
     }
 
     async fn all_ids_in_guild(guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<Vec<i32>> {
-        let (mut standard_feeds, mut edit_feeds) = tokio::try_join!(
+        let (mut standard_feeds, mut edit_feeds, mut sidebar_feeds) = tokio::try_join!(
             async move { StandardFeed::all_ids_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_ids_in_guild(guild_id, db_pool).await }
+            async move { EditFeed::all_ids_in_guild(guild_id, db_pool).await },
+            async move { SidebarFeed::all_ids_in_guild(guild_id, db_pool).await }
         )?;
 
         standard_feeds.append(&mut edit_feeds);
+        standard_feeds.append(&mut sidebar_feeds);
 
         Ok(standard_feeds)
     }
 
     async fn all_guilds(db_pool: &Self::DbPool) -> sqlx::Result<HashSet<i64>> {
-        let (mut standard_guilds, edit_guilds) = tokio::try_join!(
+        let (mut standard_guilds, edit_guilds, sidebar_guilds) = tokio::try_join!(
             async move { StandardFeed::all_guilds(db_pool).await },
-            async move { EditFeed::all_guilds(db_pool).await }
+            async move { EditFeed::all_guilds(db_pool).await },
+            async move { SidebarFeed::all_guilds(db_pool).await }
         )?;
 
         standard_guilds.extend(edit_guilds);
+        standard_guilds.extend(sidebar_guilds);
 
         Ok(standard_guilds)
-    }
-}
-
-/// Casts all feeds into standard feeds, erasing their original type.
-/// This is useful if you want to have all feeds to have the same update
-/// logic as standard feeds.
-impl From<Feed> for StandardFeed {
-    fn from(feed: Feed) -> Self {
-        match feed {
-            Feed::Standard(feed) => feed,
-            Feed::Edit(feed) => feed.into(),
-        }
     }
 }
 
@@ -123,12 +126,19 @@ impl From<EditFeed> for Feed {
     }
 }
 
+impl From<SidebarFeed> for Feed {
+    fn from(feed: SidebarFeed) -> Self {
+        Feed::Sidebar(feed)
+    }
+}
+
 #[async_trait]
 impl FeedInfo for Feed {
     fn id(&self) -> i32 {
         match self {
             Self::Standard(feed) => feed.id,
             Self::Edit(feed) => feed.id,
+            Self::Sidebar(feed) => feed.id,
         }
     }
 
@@ -136,6 +146,7 @@ impl FeedInfo for Feed {
         match self {
             Self::Standard(feed) => feed.channel_id,
             Self::Edit(feed) => feed.channel_id,
+            Self::Sidebar(feed) => feed.channel_id,
         }
     }
 
@@ -143,6 +154,7 @@ impl FeedInfo for Feed {
         match self {
             Self::Standard(feed) => feed.guild_id,
             Self::Edit(feed) => feed.guild_id,
+            Self::Sidebar(feed) => feed.guild_id,
         }
     }
 
@@ -150,6 +162,7 @@ impl FeedInfo for Feed {
         match self {
             Self::Standard(feed) => &feed.ip,
             Self::Edit(feed) => &feed.ip,
+            Self::Sidebar(feed) => &feed.ip,
         }
     }
 
@@ -157,6 +170,7 @@ impl FeedInfo for Feed {
         match self {
             Self::Standard(feed) => feed.port,
             Self::Edit(feed) => feed.port,
+            Self::Sidebar(feed) => feed.port,
         }
     }
 
@@ -164,40 +178,66 @@ impl FeedInfo for Feed {
         match self {
             Self::Standard(feed) => feed.webhook_id,
             Self::Edit(feed) => feed.webhook_id,
+            Self::Sidebar(feed) => feed.webhook_id(),
         }
     }
+
+    fn uses_messages(&self) -> bool {
+        match self {
+            Self::Standard(_) => true,
+            Self::Edit(_) => true,
+            Self::Sidebar(_) => false,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub enum FeedReferenceVariant {
+    Standard,
+    Edit,
+    Sidebar,
 }
 
 /// Serializable struct for all the info required to fetch a feed.
 #[derive(Serialize, Deserialize, Debug)]
 pub struct FeedReference {
     pub id: i32,
-    pub is_edit_feed: bool,
+    pub variant: FeedReferenceVariant,
 }
 
 impl FeedReference {
     pub async fn fetch(&self, db_pool: &PgPool) -> sqlx::Result<Feed> {
-        Ok(if self.is_edit_feed {
-            Feed::Edit(EditFeed::get(self.id, db_pool).await?)
-        } else {
-            Feed::Standard(StandardFeed::get(self.id, db_pool).await?)
+        Ok(match self.variant {
+            FeedReferenceVariant::Edit => Feed::Edit(EditFeed::get(self.id, db_pool).await?),
+            FeedReferenceVariant::Sidebar => {
+                Feed::Sidebar(SidebarFeed::get(self.id, db_pool).await?)
+            }
+            FeedReferenceVariant::Standard => {
+                Feed::Standard(StandardFeed::get(self.id, db_pool).await?)
+            }
         })
     }
 
     pub async fn all_in_guild(guild_id: i64, db_pool: &PgPool) -> sqlx::Result<Vec<Self>> {
-        let (standard_feeds, edit_feeds) = tokio::try_join!(
+        let (standard_feeds, edit_feeds, sidebar_feeds) = tokio::try_join!(
             async move { StandardFeed::all_ids_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_ids_in_guild(guild_id, db_pool).await }
+            async move { EditFeed::all_ids_in_guild(guild_id, db_pool).await },
+            async move { SidebarFeed::all_ids_in_guild(guild_id, db_pool).await }
         )?;
 
-        let mut feeds = Vec::with_capacity(standard_feeds.len() + edit_feeds.len());
+        let mut feeds =
+            Vec::with_capacity(standard_feeds.len() + edit_feeds.len() + sidebar_feeds.len());
         feeds.extend(standard_feeds.into_iter().map(|id| Self {
             id,
-            is_edit_feed: false,
+            variant: FeedReferenceVariant::Standard,
         }));
         feeds.extend(edit_feeds.into_iter().map(|id| Self {
             id,
-            is_edit_feed: true,
+            variant: FeedReferenceVariant::Edit,
+        }));
+        feeds.extend(sidebar_feeds.into_iter().map(|id| Self {
+            id,
+            variant: FeedReferenceVariant::Sidebar,
         }));
 
         Ok(feeds)
@@ -209,11 +249,15 @@ impl From<Feed> for FeedReference {
         match feed {
             Feed::Standard(feed) => Self {
                 id: feed.id,
-                is_edit_feed: false,
+                variant: FeedReferenceVariant::Standard,
             },
             Feed::Edit(feed) => Self {
                 id: feed.id,
-                is_edit_feed: true,
+                variant: FeedReferenceVariant::Edit,
+            },
+            Feed::Sidebar(feed) => Self {
+                id: feed.id,
+                variant: FeedReferenceVariant::Sidebar,
             },
         }
     }

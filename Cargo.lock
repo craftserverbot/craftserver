@@ -312,6 +312,8 @@ dependencies = [
  "serde_qs",
  "snafu",
  "sqlx",
+ "strum",
+ "strum_macros",
  "tokio",
 ]
 

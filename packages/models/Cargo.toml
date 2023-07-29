@@ -18,3 +18,5 @@ craftserver-utils = { path = "../utils" }
 tokio.workspace = true
 base91.workspace = true
 bincode.workspace = true
+strum.workspace = true
+strum_macros.workspace = true

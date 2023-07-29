@@ -14,7 +14,10 @@ use serenity::{
     prelude::Context,
 };
 
-use self::{edit_feed::FeedDeleteEditFeedCommand, standard_feed::FeedDeleteStandardFeedCommand};
+use self::{
+    edit_feed::FeedDeleteEditFeedCommand, sidebar_feed::FeedDeleteSidebarFeedCommand,
+    standard_feed::FeedDeleteStandardFeedCommand,
+};
 use super::CommandResponse;
 use crate::{
     commands::{AutocompleteResponse, Subcommand},
@@ -22,6 +25,7 @@ use crate::{
 };
 
 mod edit_feed;
+mod sidebar_feed;
 mod standard_feed;
 
 const NAME: &str = "delete";
@@ -49,7 +53,8 @@ impl Subcommand for FeedDeleteCommand {
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
             Box::new(FeedDeleteStandardFeedCommand::new(bot.clone())),
-            Box::new(FeedDeleteEditFeedCommand::new(bot)),
+            Box::new(FeedDeleteEditFeedCommand::new(bot.clone())),
+            Box::new(FeedDeleteSidebarFeedCommand::new(bot)),
         ]
     }
 

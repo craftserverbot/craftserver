@@ -14,14 +14,13 @@ use craftserver_utils::AsI64;
 use futures::FutureExt;
 use serenity::{
     async_trait,
-    builder::{CreateApplicationCommands, CreateAutocompleteResponse},
+    builder::CreateAutocompleteResponse,
     model::{
         application::{
             command::Command,
             interaction::{Interaction, InteractionResponseType},
         },
         gateway::Ready,
-        id::GuildId,
         prelude::{
             interaction::application_command::ApplicationCommandInteraction, Guild,
             UnavailableGuild,
@@ -241,63 +240,20 @@ impl EventHandler for Handler {
 
         // publish commands
         {
-            fn register_commands<'a>(
-                commands: &HashMap<&str, Box<dyn CommandInfo>>,
-                commands_builder: &'a mut CreateApplicationCommands,
-            ) -> &'a mut CreateApplicationCommands {
-                for (_, command_info) in commands.iter() {
-                    commands_builder
-                        .create_application_command(|command| command_info.register(command));
-                }
-                commands_builder
-            }
+            let commands = self.bot.commands.read().await;
 
-            let command_info_handle = self.bot.commands.read().await;
-
-            let guild_id = env::var("GUILD_ID");
-            if env::var("DEBUG").is_ok() {
-                let guild_id = guild_id.expect("GUILD_ID must be set in debug mode");
-                let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
-
-                println!("note: deleting all global-level commands");
+            let commands =
                 Command::set_global_application_commands(&ctx.http, |commands_builder| {
+                    for (_, command_info) in commands.iter() {
+                        commands_builder
+                            .create_application_command(|command| command_info.register(command));
+                    }
                     commands_builder
                 })
                 .await
                 .unwrap();
 
-                let commands = guild_id
-                    .set_application_commands(&ctx.http, |commands_builder| {
-                        register_commands(&command_info_handle, commands_builder)
-                    })
-                    .await
-                    .unwrap();
-
-                println!(
-                    "Published {} application commands to {guild_id}",
-                    commands.len()
-                );
-            } else {
-                let commands =
-                    Command::set_global_application_commands(&ctx.http, |commands_builder| {
-                        register_commands(&command_info_handle, commands_builder)
-                    })
-                    .await
-                    .unwrap();
-
-                println!("Published {} global application commands", commands.len());
-
-                if let Ok(guild_id) = guild_id {
-                    println!("note: deleting all server-level commands from GUILD_ID={guild_id}");
-
-                    let guild_id = GuildId(guild_id.parse().expect("GUILD_ID must be an integer"));
-
-                    guild_id
-                        .set_application_commands(&ctx.http, |builder| builder)
-                        .await
-                        .unwrap();
-                }
-            }
+            println!("Published {} global application commands", commands.len());
         }
 
         // start services

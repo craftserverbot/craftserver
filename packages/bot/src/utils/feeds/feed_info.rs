@@ -25,9 +25,16 @@ impl<T: FeedInfo> FeedInfoExt for T {
     }
 
     async fn display_name(&self, ctx: impl CacheHttp) -> String {
-        let channel_fragment = match self.channel_name(&ctx).await {
-            Ok(name) => format!(" in #{name}"),
-            Err(_) => " in #deleted-channel".to_string(),
+        let channel_fragment = if self.uses_messages() {
+            match self.channel_name(&ctx).await {
+                Ok(name) => format!(" in #{name}"),
+                Err(_) => " in #deleted-channel".to_string(),
+            }
+        } else {
+            match self.channel_name(&ctx).await {
+                Ok(name) => format!(" (#{name})"),
+                Err(_) => " (#deleted-channel)".to_string(),
+            }
         };
 
         let remaining_chars = 100 - channel_fragment.len();

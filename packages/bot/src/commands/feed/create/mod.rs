@@ -10,11 +10,15 @@ use serenity::{
     prelude::Context,
 };
 
-use self::{edit_feed::FeedCreateEditFeedCommand, standard_feed::FeedCreateStandardFeedCommand};
+use self::{
+    edit_feed::FeedCreateEditFeedCommand, sidebar_feed::FeedCreateSidebarFeedCommand,
+    standard_feed::FeedCreateStandardFeedCommand,
+};
 use super::CommandResponse;
 use crate::{commands::Subcommand, Bot};
 
 mod edit_feed;
+mod sidebar_feed;
 mod standard_feed;
 
 const NAME: &str = "create";
@@ -42,7 +46,8 @@ impl Subcommand for FeedCreateCommand {
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
             Box::new(FeedCreateStandardFeedCommand::new(bot.clone())),
-            Box::new(FeedCreateEditFeedCommand::new(bot)),
+            Box::new(FeedCreateEditFeedCommand::new(bot.clone())),
+            Box::new(FeedCreateSidebarFeedCommand::new(bot)),
         ]
     }
 

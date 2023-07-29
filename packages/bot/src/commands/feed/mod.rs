@@ -2,8 +2,10 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{create_command_options, CommandOptions, Named};
+use craftserver_models::guild::Guild;
 use serenity::{
     builder::CreateApplicationCommand,
+    http::Http,
     model::{
         prelude::interaction::{
             application_command::ApplicationCommandInteraction,
@@ -13,6 +15,7 @@ use serenity::{
     },
     prelude::Context,
 };
+use tokio::task::JoinHandle;
 
 use self::{
     create::FeedCreateCommand, delete::FeedDeleteCommand, delete_all::FeedDeleteAllCommand,
@@ -116,4 +119,18 @@ impl CommandInfo for FeedCommand {
             )
             .await
     }
+}
+
+/// Asynchronously start the feed service for a guild if it's not already running
+pub fn ensure_guild_feed_service(bot: Arc<Bot>, http: Arc<Http>, guild_id: i64) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        Guild::create_if_missing(&bot.db_pool, guild_id)
+            .await
+            .unwrap();
+        let services = bot.services.read().await;
+        let mut channel_feed_service = services.status_feed.write().await;
+        channel_feed_service
+            .spawn_guild_worker(http, guild_id)
+            .await;
+    })
 }
