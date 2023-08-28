@@ -228,7 +228,6 @@ impl FeedEmbed {
 
     /// Ping the provided server info, then create an embed with its information
     pub async fn new_from_address(server: (String, u16)) -> Self {
-        eprintln!("debug: creating feed embed via ping, {server:?}");
         let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
         Self::new(server, ping)
     }

@@ -70,7 +70,6 @@ impl FeedsService {
     }
 
     async fn dispatch_all_feeds(http: Arc<Http>, db_pool: &PgPool) -> sqlx::Result<()> {
-        eprint!("debug: dispatching all feeds");
         let mut all_adresses = Feed::all_addresses_and_ports(db_pool);
         while let Some(address) = all_adresses.try_next().await? {
             Self::dispatch_feeds_at_address(address, http.clone(), db_pool).await?;
@@ -105,12 +104,9 @@ impl Service for FeedsService {
             let mut next_tick = Instant::now();
 
             loop {
-                eprintln!("debug: waiting for next tick");
                 sleep_until(next_tick.into()).await;
-                eprintln!("debug: feed worker tick");
 
                 if shutdown_signal.load(Ordering::Relaxed) {
-                    eprintln!("debug: shutting down feed worker");
                     return;
                 }
 
