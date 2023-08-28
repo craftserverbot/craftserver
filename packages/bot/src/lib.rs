@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
+    fmt::Write,
     sync::Arc,
     time::Duration,
 };
@@ -9,7 +10,7 @@ use sentry::{
     protocol::{AppContext, Context},
     Hub, Level, ScopeGuard,
 };
-use serde_json::to_value;
+use serde_json::{to_value, Value};
 use serenity::{
     model::{
         prelude::{
@@ -117,7 +118,7 @@ pub fn get_version_string() -> String {
 
 #[must_use]
 pub fn configure_sentry_command_info(
-    command: &CommandData,
+    command: &str,
     user: &User,
     guild_id: Option<GuildId>,
 ) -> ScopeGuard {
@@ -138,10 +139,7 @@ pub fn configure_sentry_command_info(
         );
 
         let mut command_info = BTreeMap::new();
-        command_info.insert(
-            "name".to_string(),
-            to_value(create_command_string(&command.name, &command.options)).unwrap(),
-        );
+        command_info.insert("name".to_string(), to_value(command).unwrap());
 
         command_info.insert(
             "guild".to_string(),
@@ -167,10 +165,11 @@ pub fn configure_sentry_command_info(
     scope
 }
 
-pub fn create_command_string(base_name: &str, mut options: &[CommandDataOption]) -> String {
-    let mut name = base_name.to_string();
+pub fn create_command_string(data: &CommandData) -> String {
+    let mut name = format!("/{}", data.name);
+    let mut options = &data.options;
 
-    loop {
+    let full_name = loop {
         let subcommand = options.iter().find(|opt| {
             opt.kind == CommandOptionType::SubCommand
                 || opt.kind == CommandOptionType::SubCommandGroup
@@ -180,7 +179,18 @@ pub fn create_command_string(base_name: &str, mut options: &[CommandDataOption])
             name = format!("{name} {}", subcommand.name);
             options = &subcommand.options;
         } else {
-            return name;
+            break name;
         }
-    }
+    };
+
+    options.iter().fold(full_name, |mut info, option| {
+        write!(
+            info,
+            " {}={}",
+            option.name,
+            option.value.as_ref().unwrap_or(&Value::Null)
+        )
+        .unwrap();
+        info
+    })
 }

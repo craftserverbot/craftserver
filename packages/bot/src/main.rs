@@ -6,8 +6,8 @@ use std::{collections::HashMap, env, panic::AssertUnwindSafe, sync::Arc};
 use chrono::{DateTime, Utc};
 use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver::{
-    configure_sentry_command_info, create_command_options, get_version_string, map_named,
-    utils::add_support_server_button, INTERNAL_ERROR,
+    configure_sentry_command_info, create_command_options, create_command_string,
+    get_version_string, map_named, utils::add_support_server_button, INTERNAL_ERROR,
 };
 use craftserver_models::guild::Guild as GuildModel;
 use craftserver_utils::AsI64;
@@ -104,13 +104,13 @@ impl EventHandler for Handler {
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
         match interaction {
             Interaction::ApplicationCommand(interaction) => {
-                println!("Received command interaction: /{}", interaction.data.name);
-
                 let bot = Arc::clone(&self.bot);
 
                 tokio::spawn(async move {
+                    let command_string = create_command_string(&interaction.data);
+                    eprintln!("Received command interaction: {command_string}");
                     let _scope = configure_sentry_command_info(
-                        &interaction.data,
+                        &command_string,
                         &interaction.user,
                         interaction.guild_id,
                     );
@@ -195,13 +195,13 @@ impl EventHandler for Handler {
                 });
             }
             Interaction::Autocomplete(interaction) => {
-                println!("Autocompleting /{}", interaction.data.name);
-
                 let bot = Arc::clone(&self.bot);
 
                 tokio::spawn(async move {
+                    let command_string = create_command_string(&interaction.data);
+                    eprintln!("Received autocomplete interaction: {command_string}");
                     let _scope = configure_sentry_command_info(
-                        &interaction.data,
+                        &command_string,
                         &interaction.user,
                         interaction.guild_id,
                     );
