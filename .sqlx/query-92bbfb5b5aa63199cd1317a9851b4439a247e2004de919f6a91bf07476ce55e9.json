@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update api_users set discord_token = $1, refresh_token = $2, expires_at = $3 where token = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92bbfb5b5aa63199cd1317a9851b4439a247e2004de919f6a91bf07476ce55e9"
+}

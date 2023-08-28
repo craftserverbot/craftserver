@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into guilds (id) values ($1) on conflict do nothing;",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9a6acef6512b4a626dac5ac74890d7c785e54c7a67c9ad94f5b46c5be6f35b9b"
+}

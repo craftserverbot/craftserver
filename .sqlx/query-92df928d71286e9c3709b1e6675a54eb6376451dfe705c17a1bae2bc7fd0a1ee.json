@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select * from guilds;",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "feed_refresh_mins",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "joined_before_verification",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "92df928d71286e9c3709b1e6675a54eb6376451dfe705c17a1bae2bc7fd0a1ee"
+}

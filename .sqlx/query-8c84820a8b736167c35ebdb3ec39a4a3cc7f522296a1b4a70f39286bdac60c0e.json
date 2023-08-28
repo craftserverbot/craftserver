@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from edit_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8c84820a8b736167c35ebdb3ec39a4a3cc7f522296a1b4a70f39286bdac60c0e"
+}
