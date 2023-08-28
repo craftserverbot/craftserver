@@ -306,6 +306,7 @@ dependencies = [
  "bincode",
  "chrono",
  "craftserver-utils",
+ "futures",
  "reqwest",
  "serde",
  "serde_json",
@@ -531,8 +532,8 @@ dependencies = [
 
 [[package]]
 name = "elytra-ping"
-version = "1.2.0"
-source = "git+https://github.com/craftserverbot/elytra-ping.git?tag=v1.2.0#7cadb90ac89aeb5106976c278843d39dffc28dbf"
+version = "1.3.0"
+source = "git+https://github.com/craftserverbot/elytra-ping.git?tag=v1.3.0#cd51f202c452cb6f1ddaf44081e539d953c39bfb"
 dependencies = [
  "bytes",
  "mc-varint",

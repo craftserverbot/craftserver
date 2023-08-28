@@ -3,10 +3,12 @@
 use std::{collections::HashSet, fmt::Display, str::FromStr};
 
 use async_trait::async_trait;
+use craftserver_utils::AsU16;
+use futures::{stream::BoxStream, StreamExt, TryStreamExt};
 use serde::{Deserialize, Serialize};
 use sqlx::{query, PgPool};
 
-use super::{edit::EditFeed, standard::StandardFeed, FeedInfo};
+use super::{edit::EditFeed, standard::StandardFeed, AddressPortModel, FeedInfo};
 use crate::{GuildItemModel, IdModel};
 
 /// Feeds are server status messages that automatically update.
@@ -96,6 +98,41 @@ impl GuildItemModel for Feed {
         standard_guilds.extend(edit_guilds);
 
         Ok(standard_guilds)
+    }
+}
+
+impl AddressPortModel for Feed {
+    fn all_addresses_and_ports(
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
+        query!(
+            "SELECT ip as \"ip!\", port as \"port!\", COUNT(*) AS popularity \
+            FROM (\
+              SELECT ip, port FROM standard_feeds \
+              UNION \
+              SELECT ip, port FROM edit_feeds \
+            ) AS combined_tables \
+            GROUP BY ip, port \
+            ORDER BY popularity DESC;"
+        )
+        .fetch(db_pool)
+        .map_ok(|row| (row.ip, row.port.to_u16()))
+        .boxed()
+    }
+    fn all_with_address(
+        address: (String, u16),
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<Self>>
+    where
+        Self: Sized,
+    {
+        let standard_feeds = StandardFeed::all_with_address(address.clone(), db_pool);
+        let edit_feeds = EditFeed::all_with_address(address, db_pool);
+
+        standard_feeds
+            .map_ok(Self::Standard)
+            .chain(edit_feeds.map_ok(Self::Edit))
+            .boxed()
     }
 }
 

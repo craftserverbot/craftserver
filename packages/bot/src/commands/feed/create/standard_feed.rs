@@ -5,7 +5,6 @@ use craftserver::{
     utils::{feeds::embed::parse_address, CommandOptionsExt},
     CommandOptions, Named,
 };
-use craftserver_models::guild::Guild;
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -65,7 +64,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
 
     async fn run<'a>(
         &self,
-        ctx: &Context,
+        _ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
@@ -94,21 +93,6 @@ impl Subcommand for FeedCreateStandardFeedCommand {
         .unwrap();
 
         println!("New status feed for {address_string}");
-
-        {
-            let bot = self.bot.clone();
-            let http = ctx.http.clone();
-            tokio::spawn(async move {
-                Guild::create_if_missing(&bot.db_pool, server_id)
-                    .await
-                    .unwrap();
-                let services = bot.services.read().await;
-                let mut channel_feed_service = services.status_feed.write().await;
-                channel_feed_service
-                    .spawn_guild_worker(http, server_id)
-                    .await;
-            });
-        }
 
         Some(format!(
             ":white_check_mark: Created a standard-style status feed for `{address_string}` in <#{channel_id}>. \

@@ -121,7 +121,8 @@ impl EventHandler for Handler {
                         ctx: &Context,
                         interaction: &'a ApplicationCommandInteraction,
                     ) -> Option<CommandResponse<'a>> {
-                        let Some(command_info) = commands.get(interaction.data.name.as_str()) else {
+                        let Some(command_info) = commands.get(interaction.data.name.as_str())
+                        else {
                             return Some("This command is currently unavailable - please try again in a few moments.".into());
                         };
 
@@ -306,7 +307,7 @@ impl EventHandler for Handler {
 
             for (name, service) in services.all.iter() {
                 let mut service = service.write().await;
-                match service.start(&ctx).await {
+                match service.start(&ctx) {
                     Ok(_) => println!("started {name} service"),
                     Err(err) => eprintln!("failed to start {name} service: {err}"),
                 };
@@ -314,18 +315,13 @@ impl EventHandler for Handler {
         }
     }
 
-    async fn guild_create(&self, ctx: Context, guild: Guild, is_new: bool) {
+    async fn guild_create(&self, _ctx: Context, guild: Guild, is_new: bool) {
         if is_new {
             println!("info: joined guild {} (id = {})", guild.name, guild.id);
         }
         GuildModel::create_if_missing(&self.bot.db_pool, guild.id.0.to_i64())
             .await
             .expect("failed to create guild in database");
-        let services = self.bot.services.read().await;
-        let mut status_feeds = services.status_feed.write().await;
-        status_feeds
-            .spawn_guild_worker(ctx.http, guild.id.0.to_i64())
-            .await;
     }
 
     async fn guild_delete(&self, _ctx: Context, incomplete: UnavailableGuild, full: Option<Guild>) {
@@ -334,11 +330,6 @@ impl EventHandler for Handler {
             incomplete.id,
             full.map(|guild| guild.name)
         );
-        let services = self.bot.services.read().await;
-        let mut status_feeds = services.status_feed.write().await;
-        let _result = status_feeds
-            .disable_guild_worker(incomplete.id.0.to_i64())
-            .await;
     }
 }
 
@@ -402,7 +393,7 @@ async fn main() {
                 for (name, service) in services.all.iter() {
                     let mut service = service.write().await;
 
-                    match service.stop().await {
+                    match service.stop() {
                         Ok(_) => println!("stopped {name} service"),
                         Err(err) => eprintln!("failed to stop {name} service: {err}"),
                     };

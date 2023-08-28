@@ -1,6 +1,7 @@
 use std::{
     borrow::Cow,
     fmt::{Display, Write},
+    hash::{Hash, Hasher},
     time::Duration,
 };
 
@@ -37,55 +38,118 @@ use unindent::unindent;
 use super::PING_TIMEOUT;
 use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 
-type EmbedTransformer = Box<dyn Send + FnOnce(&mut CreateEmbed) -> &mut CreateEmbed>;
+#[derive(Debug, Clone)]
+pub enum FeedEmbedVariant {
+    Ok(ServerPingInfo, Duration),
+    ParseErr(Option<String>),
+    Err,
+}
+
+// this hash impl is used by standard feeds to determine if
+// it's neccesary to send a new message after pinging a server
+impl Hash for FeedEmbedVariant {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match self {
+            FeedEmbedVariant::Ok(ping, _) => {
+                state.write_u8(0);
+                ping.hash(state);
+                // we don't hash the latency since it's not
+                // worth invalidatiing the old message over
+            }
+            FeedEmbedVariant::ParseErr(source) => {
+                state.write_u8(1);
+                source.hash(state);
+            }
+            FeedEmbedVariant::Err => {
+                state.write_u8(2);
+            }
+        }
+    }
+}
 
 /// Represents all of the info required to create a feed embed.
 /// Use one of the various methods to send it in a certain context.
-pub struct FeedEmbed<'a> {
-    pub create_embed: EmbedTransformer,
-    pub attachment: Option<AttachmentType<'a>>,
+#[derive(Debug, Clone)]
+pub struct FeedEmbed {
+    pub variant: FeedEmbedVariant,
+    pub address: (String, u16),
+    pub attachment: Option<AttachmentType<'static>>,
 }
 
-const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
+pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
 
-enum VisualFeedStatus {
-    Success,
-    Limited,
-    Failure,
-}
-
-impl<'a> FeedEmbed<'a> {
+impl FeedEmbed {
     pub fn new(
         address: (String, u16),
         response: Result<(ServerPingInfo, Duration), PingError>,
     ) -> Self {
-        let mut attachment = None;
+        let variant = match response {
+            Ok((ping, latency)) => FeedEmbedVariant::Ok(ping, latency),
+            Err(PingError::Parse { source, .. }) => FeedEmbedVariant::ParseErr(
+                std::env::var("DEBUG").is_ok().then(|| source.to_string()),
+            ),
+            Err(_) => FeedEmbedVariant::Err,
+        };
+        Self {
+            address,
+            attachment: match &variant {
+                FeedEmbedVariant::Ok(ping, _) => ping.favicon.clone().and_then(parse_favicon),
+                _ => None,
+            },
+            variant,
+        }
+    }
 
-        let create_embed: EmbedTransformer = match response {
-            Ok(ping) => {
-                attachment = ping.0.favicon.and_then(parse_favicon);
-                let image_attached = attachment.is_some();
+    fn create_embed(&self) -> impl FnOnce(&mut CreateEmbed) -> &mut CreateEmbed + '_ {
+        |embed| {
+            let address_string = {
+                let mut ip = self.address.0.clone();
+                if self.address.1 != 25565 {
+                    write!(ip, ":{}", self.address.1).unwrap();
+                }
+                ip
+            };
 
-                Box::new(move |mut embed| {
-                    Self::apply_base_style(
-                        embed,
-                        &address,
-                        Some(ping.1),
-                        VisualFeedStatus::Success,
-                    );
+            let mut footer_components = Vec::new();
 
-                    if let Some(players) = ping.0.players {
-                        let fraction = format!("{}/{}", players.online, players.max);
+            let pretty_name = get_pretty_name(&self.address.0);
+            if pretty_name.is_some() {
+                footer_components.push(&*address_string);
+            }
+
+            let latency_ms: Option<String> = match &self.variant {
+                FeedEmbedVariant::Ok(_, latency) => {
+                    Some(format!("Latency: {}ms", latency.as_millis()))
+                }
+                _ => None,
+            };
+            if let Some(latency) = &latency_ms {
+                footer_components.push(latency);
+            }
+
+            let footer_text = footer_components.join(" • ");
+            if !footer_text.is_empty() {
+                embed.footer(|footer| footer.text(footer_text));
+            }
+
+            embed.title(pretty_name.unwrap_or(&address_string));
+
+            match &self.variant {
+                FeedEmbedVariant::Ok(ping, _) => {
+                    embed.color(Color::KERBAL);
+
+                    if let Some(players) = &ping.players {
+                        let fraction = PlayerCount(players.online, players.max).to_string();
                         let mut use_short_format = true;
 
                         // short players format is used if there are no players in the sample
-                        if let Some(sample) = players.sample {
+                        if let Some(sample) = &players.sample {
                             let sample_size = sample.len();
                             if !sample.is_empty() {
                                 use_short_format = false;
                                 let raw_block = sample
-                                    .into_iter()
-                                    .filter_map(|player| player.name)
+                                    .iter()
+                                    .filter_map(|player| player.name.as_deref())
                                     .collect::<Vec<_>>()
                                     .join("\n");
                                 let mut rendered =
@@ -98,7 +162,7 @@ impl<'a> FeedEmbed<'a> {
                                         .unwrap();
                                 }
 
-                                embed = embed.field(
+                                embed.field(
                                     format!("Players - {fraction}"),
                                     MessageBuilder::new().push_codeblock(rendered, Some("ansi")),
                                     false,
@@ -107,7 +171,7 @@ impl<'a> FeedEmbed<'a> {
                         }
 
                         if use_short_format {
-                            embed = embed.field(
+                            embed.field(
                                 "Players",
                                 PlayerCount(players.online, players.max).to_string(),
                                 true,
@@ -115,118 +179,69 @@ impl<'a> FeedEmbed<'a> {
                         }
                     }
 
-                    if image_attached {
-                        embed = embed.thumbnail("attachment://favicon.png");
+                    if self.attachment.is_some() {
+                        embed.thumbnail("attachment://favicon.png");
                     }
 
-                    if let Some(version) = ping.0.version {
-                        embed = embed.field("Version", version.name.escape_md(), false);
+                    if let Some(version) = &ping.version {
+                        embed.field("Version", version.name.escape_md(), false);
                     }
 
                     let rendered_description =
-                        unindent(&format_server_description(ping.0.description)).escape_codeblock();
+                        unindent(&format_server_description(&ping.description)).escape_codeblock();
                     embed.description(
                         MessageBuilder::new().push_codeblock(rendered_description, Some("ansi")),
-                    )
-                })
-            }
-            Err(PingError::Parse { source, .. }) => Box::new(move |mut embed| {
-                Self::apply_base_style(embed, &address, None, VisualFeedStatus::Limited);
-
-                embed = embed
-                    .color(Color::GOLD)
-                    .field(
+                    );
+                }
+                FeedEmbedVariant::ParseErr(source) => {
+                    embed.color(Color::GOLD);
+                    embed.field(
                         "Note",
                         "The server appears to be online, but is incompatible with CraftServer.",
                         false,
-                    )
-                    .thumbnail(PACK_PNG_URL);
+                    );
+                    embed.thumbnail(PACK_PNG_URL);
 
-                if std::env::var("DEBUG").is_ok() {
-                    embed = embed.field("Debug Details", format!("{source}"), false);
+                    if let Some(source) = source {
+                        embed.field("Debug Details", source, false);
+                    }
                 }
-
-                embed
-            }),
-            Err(_) => Box::new(move |embed| {
-                Self::apply_base_style(embed, &address, None, VisualFeedStatus::Failure);
-
-                const TROUBLESHOOT_MSG: &str = indoc! {"
-                    1. Double check the server address. Even small differences (e.g. `minecraft.net` vs `mynecraft.net`) will cause issues.
-                    2. If you own this server, make sure it's online.
-                    3. Older versions of the game (pre-1.7) may be incompatible.
-                    4. If you're sure everything's correct, ask for help in the support server (/bot-info).
-                "};
-
-                embed
-                    .field("Troubleshooting", TROUBLESHOOT_MSG, false)
-                    .thumbnail(PACK_PNG_URL)
-            }),
-        };
-
-        Self {
-            create_embed,
-            attachment,
-        }
-    }
-
-    fn apply_base_style(
-        embed: &mut CreateEmbed,
-        address: &(String, u16),
-        latency: Option<Duration>,
-        status: VisualFeedStatus,
-    ) {
-        let address_string = {
-            let mut ip = address.0.clone();
-            if address.1 != 25565 {
-                write!(ip, ":{}", address.1).unwrap();
+                FeedEmbedVariant::Err => {
+                    embed.color(Color::DARK_RED);
+                    embed.field(
+                    "Troubleshooting",
+                    indoc! {"
+                        1. Double check the server address. Even small differences (e.g. `minecraft.net` vs `mynecraft.net`) will cause issues.
+                        2. If you own this server, make sure it's online.
+                        3. Older versions of the game (pre-1.7) may be incompatible.
+                        4. If you're sure everything's correct, ask for help in the support server (/bot-info).
+                    "},
+                    false,
+                );
+                    embed.thumbnail(PACK_PNG_URL);
+                }
             }
-            ip
-        };
 
-        let mut footer_components = Vec::new();
-
-        let pretty_name = get_pretty_name(&address.0);
-        if pretty_name.is_some() {
-            footer_components.push(&*address_string);
+            embed
         }
-
-        let latency = latency.map(|latency| format!("Ping: {}ms", latency.as_millis()));
-        if let Some(latency) = &latency {
-            footer_components.push(latency);
-        }
-
-        let footer_text = footer_components.join(" • ");
-        if !footer_text.is_empty() {
-            embed.footer(|footer| footer.text(footer_text));
-        }
-
-        let color = match status {
-            VisualFeedStatus::Success => Color::KERBAL,
-            VisualFeedStatus::Limited => Color::GOLD,
-            VisualFeedStatus::Failure => Color::DARK_RED,
-        };
-
-        embed
-            .title(pretty_name.unwrap_or(&address_string))
-            .color(color);
     }
 
     /// Ping the provided server info, then create an embed with its information
-    pub async fn via_ping(server: (String, u16)) -> FeedEmbed<'a> {
+    pub async fn new_from_address(server: (String, u16)) -> Self {
+        eprintln!("debug: creating feed embed via ping, {server:?}");
         let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
         Self::new(server, ping)
     }
 
     /// Parse and ping the provided server info, then create an embed with its information
-    pub async fn via_ping_str(server: &str) -> FeedEmbed<'a> {
+    pub async fn new_from_address_str(server: &str) -> Self {
         let server = parse_address(server);
-        Self::via_ping(server).await
+        Self::new_from_address(server).await
     }
 
     /// Respond to an interaction with this embed
     pub async fn interaction(
-        self,
+        &self,
         http: impl AsRef<Http>,
         interaction: &ApplicationCommandInteraction,
     ) -> serenity::Result<()> {
@@ -235,11 +250,11 @@ impl<'a> FeedEmbed<'a> {
                 response
                     .kind(InteractionResponseType::ChannelMessageWithSource)
                     .interaction_response_data(|message| {
-                        if let Some(image) = self.attachment {
-                            message.add_file(image);
+                        if let Some(image) = &self.attachment {
+                            message.add_file(image.clone());
                         }
 
-                        message.embed(self.create_embed)
+                        message.embed(self.create_embed())
                     })
             })
             .await
@@ -247,34 +262,34 @@ impl<'a> FeedEmbed<'a> {
 
     /// Followup to an interaction with this embed
     pub async fn followup_interaction(
-        self,
+        &self,
         http: impl AsRef<Http>,
         interaction: &ApplicationCommandInteraction,
     ) -> serenity::Result<Message> {
         interaction
             .create_followup_message(http, |message| {
-                if let Some(image) = self.attachment {
-                    message.add_file(image);
+                if let Some(image) = &self.attachment {
+                    message.add_file(image.clone());
                 }
 
-                message.embed(self.create_embed)
+                message.embed(self.create_embed())
             })
             .await
     }
 
     /// Send a message in a channel with this embed
     pub async fn message(
-        self,
+        &self,
         http: impl AsRef<Http>,
         channel_id: ChannelId,
     ) -> serenity::Result<Message> {
         channel_id
             .send_message(http, |mut message| {
-                if let Some(image) = self.attachment {
-                    message = message.add_file(image);
+                if let Some(image) = &self.attachment {
+                    message = message.add_file(image.clone());
                 }
 
-                message.embed(self.create_embed)
+                message.embed(self.create_embed())
             })
             .await
     }
@@ -283,7 +298,7 @@ impl<'a> FeedEmbed<'a> {
     ///
     /// If `token` is `None`, it will be retrieved from the cache or fetched.
     pub async fn webhook(
-        self,
+        &self,
         http: impl AsRef<Http>,
         webhook_id: u64,
         token: Option<String>,
@@ -291,34 +306,34 @@ impl<'a> FeedEmbed<'a> {
         let token = get_webhook_token_if_missing(&http, webhook_id, token).await?;
 
         send_webhook(http, webhook_id, &token, |mut message| {
-            if let Some(image) = self.attachment {
-                message = message.add_file(image);
+            if let Some(image) = &self.attachment {
+                message = message.add_file(image.clone());
             }
 
-            message.embed(self.create_embed)
+            message.embed(self.create_embed())
         })
         .await
     }
 
     pub async fn message_edit(
-        self,
+        &self,
         http: impl AsRef<Http>,
         channel_id: ChannelId,
         message_id: u64,
     ) -> serenity::Result<Message> {
         channel_id
             .edit_message(http, message_id, |mut message| {
-                if let Some(image) = self.attachment {
+                if let Some(image) = &self.attachment {
                     message.0.remove("attachments");
-                    message = message.attachment(image);
+                    message = message.attachment(image.clone());
                 }
-                message.embed(self.create_embed)
+                message.embed(self.create_embed())
             })
             .await
     }
 
     pub async fn webhook_edit(
-        self,
+        &self,
         http: impl AsRef<Http>,
         webhook_id: u64,
         message_id: u64,
@@ -327,17 +342,17 @@ impl<'a> FeedEmbed<'a> {
         let token = get_webhook_token_if_missing(&http, webhook_id, token).await?;
 
         edit_webhook(http, webhook_id, &token, message_id, |mut message| {
-            if let Some(image) = self.attachment {
+            if let Some(image) = &self.attachment {
                 message.0.remove("attachments");
-                message = message.attachment(image);
+                message = message.attachment(image.clone());
             }
-            message.embed(self.create_embed)
+            message.embed(self.create_embed())
         })
         .await
     }
 }
 
-fn parse_favicon<'a>(favicon: String) -> Option<AttachmentType<'a>> {
+fn parse_favicon(favicon: String) -> Option<AttachmentType<'static>> {
     const IMAGE_BASE: &str = "data:image/png;base64,";
     let image_url = favicon.strip_prefix(IMAGE_BASE)?;
     let data = BASE64.decode(image_url).ok()?;
@@ -381,10 +396,10 @@ fn format_legacy_text(text: String) -> String {
         .replace_all(&text, |captures: &Captures| {
             let code = captures.get(1).unwrap().as_str();
             if let Some(colors) = ANSI_CODES.get(code) {
-                colors
-                    .iter()
-                    .map(|color| format!("\x1b[{}m", color))
-                    .collect()
+                colors.iter().fold(String::new(), |mut codes, color| {
+                    write!(codes, "\x1b[{}m", color).unwrap();
+                    codes
+                })
             } else {
                 String::default()
             }
@@ -395,13 +410,13 @@ fn format_legacy_text(text: String) -> String {
     text
 }
 
-fn format_server_description(description: ServerDescription) -> String {
-    fn format_fancy_text(text: FancyText) -> String {
+fn format_server_description(description: &ServerDescription) -> String {
+    fn format_fancy_text(text: &FancyText) -> String {
         text.0
-            .into_iter()
+            .iter()
             .map(|component| match component {
-                FancyTextComponent::PlainText { text } => text,
-                FancyTextComponent::ColorText { text, .. } => text,
+                FancyTextComponent::PlainText { text } => text.to_owned(),
+                FancyTextComponent::ColorText { text, .. } => text.to_owned(),
                 FancyTextComponent::NestedText {
                     bold,
                     italic,
@@ -412,19 +427,19 @@ fn format_server_description(description: ServerDescription) -> String {
                 } => {
                     let mut text = format_fancy_text(extra);
 
-                    if strikethrough {
+                    if *strikethrough {
                         text = Style::new().strikethrough().paint(text).to_string();
                     }
 
-                    if underlined {
+                    if *underlined {
                         text = Style::new().underline().paint(text).to_string();
                     }
 
-                    if italic {
+                    if *italic {
                         text = Style::new().italic().paint(text).to_string();
                     }
 
-                    if bold {
+                    if *bold {
                         text = Style::new().bold().paint(text).to_string();
                     }
 
@@ -434,9 +449,9 @@ fn format_server_description(description: ServerDescription) -> String {
             .collect()
     }
 
-    let text = match description.extra {
+    let text = match &description.extra {
         Some(text) => format_fancy_text(text),
-        None => description.text,
+        None => description.text.to_owned(),
     };
 
     format_legacy_text(text)

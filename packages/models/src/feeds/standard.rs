@@ -1,9 +1,11 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, pin::Pin};
 
 use async_trait::async_trait;
+use craftserver_utils::{AsI32, AsU16};
+use futures::{stream::BoxStream, Stream, StreamExt, TryStreamExt};
 use sqlx::{query, query_as, PgPool};
 
-use super::{edit::EditFeed, FeedInfo};
+use super::{edit::EditFeed, AddressPortModel, FeedInfo};
 use crate::{GuildItemModel, IdModel};
 
 #[derive(Debug)]
@@ -69,6 +71,38 @@ impl From<EditFeed> for StandardFeed {
             port: value.port,
             webhook_id: value.webhook_id,
         }
+    }
+}
+
+impl AddressPortModel for StandardFeed {
+    fn all_addresses_and_ports(
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
+        query!(
+            "SELECT ip, port, COUNT(*) AS popularity \
+            FROM standard_feeds \
+            GROUP BY ip, port \
+            ORDER BY popularity DESC;
+        "
+        )
+        .fetch(db_pool)
+        .map_ok(|row| (row.ip, row.port.to_u16()))
+        .boxed()
+    }
+    fn all_with_address(
+        address: (String, u16),
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<Self>>
+    where
+        Self: Sized,
+    {
+        query_as!(
+            Self,
+            "select * from standard_feeds where ip = $1 and port = $2;",
+            address.0,
+            address.1.to_i32()
+        )
+        .fetch(db_pool)
     }
 }
 

@@ -8,7 +8,6 @@ use craftserver::{
     },
     CommandOptions, Named,
 };
-use craftserver_models::guild::Guild;
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -85,7 +84,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let channel_id = ChannelId::from(channel_id);
 
         let (address, port) = parse_address(address_string);
-        let embed = FeedEmbed::via_ping((address.clone(), port)).await;
+        let embed = FeedEmbed::new_from_address((address.clone(), port)).await;
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
             return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
         };
@@ -107,21 +106,6 @@ impl Subcommand for FeedCreateEditFeedCommand {
         .unwrap();
 
         println!("New edit feed for {address_string}");
-
-        {
-            let bot = self.bot.clone();
-            let http = ctx.http.clone();
-            tokio::spawn(async move {
-                Guild::create_if_missing(&bot.db_pool, server_id)
-                    .await
-                    .unwrap();
-                let services = bot.services.read().await;
-                let mut channel_feed_service = services.status_feed.write().await;
-                channel_feed_service
-                    .spawn_guild_worker(http, server_id)
-                    .await;
-            });
-        }
 
         Some(
             format!(

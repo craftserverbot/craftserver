@@ -1,28 +1,25 @@
 use std::{
     env,
     error::Error,
-    sync::Arc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 
-use async_trait::async_trait;
 use craftserver::{
-    task_pool::{NamedTaskPool, NamedTaskPoolError},
-    utils::feeds::RunnableFeed,
-    DurationExt, Named,
+    utils::feeds::{embed::FeedEmbed, RunnableFeed},
+    Named,
 };
-use craftserver_models::{
-    feeds::{edit::EditFeed, standard::StandardFeed},
-    guild::Guild,
-    GuildItemModel,
-};
-use craftserver_utils::AsI64;
+use craftserver_models::feeds::{generic::Feed, AddressPortModel};
+use futures::TryStreamExt;
 use serenity::{http::Http, prelude::Context};
 use snafu::{Backtrace, Snafu};
-use sqlx::{query_as, PgPool};
-use tokio::{sync::mpsc::error::TryRecvError, time::sleep_until};
+use sqlx::PgPool;
+use tokio::time::sleep_until;
 
-use super::{Service, ShutdownSignal};
+use super::Service;
 
 #[derive(Debug, Snafu)]
 #[snafu(display("Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database."))]
@@ -33,8 +30,40 @@ struct MissingGuildError {
 
 pub struct FeedsService {
     db_pool: PgPool,
-    tasks: NamedTaskPool<i64, ShutdownSignal>,
-    running: bool,
+    shutdown_signal: Option<Arc<AtomicBool>>,
+}
+
+impl FeedsService {
+    pub fn new(db_pool: PgPool) -> Self {
+        Self {
+            db_pool,
+            shutdown_signal: None,
+        }
+    }
+
+    async fn dispatch_feeds_at_address(
+        address: (String, u16),
+        http: &Http,
+        db_pool: &PgPool,
+    ) -> sqlx::Result<()> {
+        let embed = FeedEmbed::new_from_address(address.clone()).await;
+        let mut standard_feeds = Feed::all_with_address(address, db_pool);
+        while let Some(feed) = standard_feeds.try_next().await? {
+            if let Err(err) = feed.update(&embed, http, db_pool, false).await {
+                eprintln!("Failed to update feed: {err}");
+            };
+        }
+        Ok(())
+    }
+
+    async fn dispatch_all_feeds(http: &Http, db_pool: &PgPool) -> sqlx::Result<()> {
+        eprint!("debug: dispatching all feeds");
+        let mut all_adresses = Feed::all_addresses_and_ports(db_pool);
+        while let Some(address) = all_adresses.try_next().await? {
+            Self::dispatch_feeds_at_address(address, http, db_pool).await?;
+        }
+        Ok(())
+    }
 }
 
 pub const NAME: &str = "status-feeds";
@@ -45,145 +74,68 @@ impl Named for FeedsService {
     }
 }
 
-#[async_trait]
 impl Service for FeedsService {
-    async fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
-        let guilds_with_feeds = Guild::all_ids(&self.db_pool).await?;
-        let guilds: Vec<i64> = ctx
-            .cache
-            .guilds()
-            .into_iter()
-            .map(|guild| guild.0.to_i64())
-            .filter(|guild| guilds_with_feeds.contains(guild))
-            .collect();
-
-        println!("info: starting feed workers for {} guilds", guilds.len());
-
-        self.running = true;
-
-        for guild in guilds {
-            self.spawn_guild_worker(ctx.http.clone(), guild).await;
+    fn start(&mut self, ctx: &Context) -> Result<(), Box<dyn Error>> {
+        if self.shutdown_signal.is_some() {
+            // no-op, starting again would make it impossible to shut down the worker
+            return Ok(());
         }
+
+        let http = ctx.http.clone();
+        let db_pool = self.db_pool.clone();
+        let shutdown_signal = Arc::new(AtomicBool::new(false));
+        self.shutdown_signal = Some(shutdown_signal.clone());
+
+        println!("info: starting feed worker");
+
+        tokio::spawn(async move {
+            let mut next_tick = Instant::now();
+
+            loop {
+                eprintln!("debug: waiting for next tick");
+                sleep_until(next_tick.into()).await;
+                eprintln!("debug: feed worker tick");
+
+                if shutdown_signal.load(Ordering::Relaxed) {
+                    eprintln!("debug: shutting down feed worker");
+                    return;
+                }
+
+                let tick_duration = env::var("FEED_UPDATE_INTERVAL")
+                    .ok()
+                    .and_then(|var| var.parse::<f64>().ok())
+                    .and_then(|mins| Duration::try_from_secs_f64(mins * 60.0).ok());
+
+                let result = if let Some(tick_duration) = tick_duration {
+                    next_tick += tick_duration;
+                    Self::dispatch_all_feeds(&http, &db_pool).await
+                } else {
+                    eprintln!("error: invalid FEED_UPDATE_INTERVAL, shutting down feed worker");
+                    sentry::capture_message("Invalid FEED_UPDATE_INTERVAL", sentry::Level::Error);
+                    break;
+                };
+
+                if let Err(err) = result {
+                    eprintln!("error: failed to dispatch feeds: {err}");
+                    sentry::capture_error(&err);
+                }
+            }
+        });
 
         Ok(())
     }
 
-    async fn stop(&mut self) -> Result<(), Box<dyn Error>> {
-        self.running = false;
-        self.tasks.broadcast(&ShutdownSignal).await;
+    fn stop(&mut self) -> Result<(), Box<dyn Error>> {
+        if let Some(shutdown_signal) = self.shutdown_signal.take() {
+            shutdown_signal.store(true, Ordering::Relaxed);
+        }
 
         Ok(())
     }
 }
 
-impl FeedsService {
-    pub fn new(db_pool: PgPool) -> Self {
-        Self {
-            db_pool,
-            tasks: NamedTaskPool::new(),
-            running: false,
-        }
-    }
-
-    pub async fn spawn_guild_worker(&mut self, http: Arc<Http>, guild: i64) {
-        if !self.running {
-            return;
-        }
-
-        if self.tasks.task_handles.read().await.contains_key(&guild) {
-            return;
-        }
-
-        let db_pool = self.db_pool.clone();
-
-        self.tasks
-            .spawn_as(guild, |mut rx| async move {
-
-                let mut next_tick = Instant::now();
-
-                loop {
-                    sleep_until(next_tick.into()).await;
-
-                    let Some(guild_info) = query_as!(Guild, "select * from guilds where id = $1;", guild)
-                        .fetch_optional(&db_pool)
-                        .await
-                        .unwrap() else {
-                            sentry::capture_error(&MissingGuildSnafu { guild }.build());
-                            return;
-                        };
-
-                    let tick_duration = Duration::from_mins(guild_info.feed_refresh_mins.try_into().expect("feed refresh time is negative"));
-                    next_tick += tick_duration;
-
-
-                    // shutdown if a signal has been recieved
-                    match rx.try_recv() {
-                        Err(TryRecvError::Empty) => {}
-                        _ => break,
-                    }
-
-                    let standard_feeds = StandardFeed::all_in_guild(guild, &db_pool).await;
-                    match standard_feeds {
-                        Ok(feeds) => {
-                            for feed in feeds {
-                                // yes, this await-in-loop is on purpose
-                                // when i wrote it my logic was "to avoid spamming servers"
-                                // however maybe it would be good to just cache ping results
-                                if let Err(err) = feed.run(&http, &db_pool, false).await {
-                                    if env::var("DEBUG").is_ok() {
-                                        eprintln!("Failed to update standard feed: {err}");
-                                    }
-                                };
-                            }
-                        }
-                        Err(err) => {
-                            eprintln!("Failed to load standard feeds for server {guild}: {err}");
-                            sentry::with_scope(
-                                |scope| {
-                                    scope.set_extra("guild", guild.into());
-                                },
-                                || sentry::capture_error(&err),
-                            );
-                        }
-                    };
-
-
-                    let edit_feeds = EditFeed::all_in_guild(guild, &db_pool).await;
-                    match edit_feeds {
-                        Ok(feeds) => {
-                            for feed in feeds {
-                                if let Err(err) = feed.run(&http, &db_pool, false).await {
-                                    if env::var("DEBUG").is_ok() {
-                                        eprintln!("Failed to update edit feed: {err}");
-                                    }
-                                };
-                            }
-                        }
-                        Err(err) => {
-                            eprintln!("Failed to load edit feeds for server {guild}: {err}");
-                            sentry::with_scope(
-                                |scope| {
-                                    scope.set_extra("guild", guild.into());
-                                },
-                                || sentry::capture_error(&err),
-                            );
-                        }
-                    };
-
-                }
-            })
-            .await
-            .expect("failed to start channel feed worker");
-    }
-
-    pub async fn disable_guild_worker(
-        &mut self,
-        guild: i64,
-    ) -> Result<(), NamedTaskPoolError<i64>> {
-        if !self.running {
-            return Ok(());
-        }
-
-        self.tasks.send(&guild, ShutdownSignal).await
+impl Drop for FeedsService {
+    fn drop(&mut self) {
+        self.stop().unwrap();
     }
 }

@@ -18,3 +18,4 @@ craftserver-utils = { path = "../utils" }
 tokio.workspace = true
 base91.workspace = true
 bincode.workspace = true
+futures.workspace = true
