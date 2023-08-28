@@ -40,7 +40,7 @@ print_usage() {
     exit 1
 }
 
-while getopts 'fqsdH:t:h' flag; do
+while getopts 'fqsdH:p:h' flag; do
     case "${flag}" in
         f)
             force='true' ;;
