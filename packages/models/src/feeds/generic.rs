@@ -109,7 +109,7 @@ impl AddressPortModel for Feed {
             "SELECT ip as \"ip!\", port as \"port!\", COUNT(*) AS popularity \
             FROM (\
               SELECT ip, port FROM standard_feeds \
-              UNION \
+              UNION ALL \
               SELECT ip, port FROM edit_feeds \
             ) AS combined_tables \
             GROUP BY ip, port \
