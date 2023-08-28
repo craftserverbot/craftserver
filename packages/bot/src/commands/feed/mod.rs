@@ -120,17 +120,3 @@ impl CommandInfo for FeedCommand {
             .await
     }
 }
-
-/// Asynchronously start the feed service for a guild if it's not already running
-pub fn ensure_guild_feed_service(bot: Arc<Bot>, http: Arc<Http>, guild_id: i64) -> JoinHandle<()> {
-    tokio::spawn(async move {
-        Guild::create_if_missing(&bot.db_pool, guild_id)
-            .await
-            .unwrap();
-        let services = bot.services.read().await;
-        let mut channel_feed_service = services.status_feed.write().await;
-        channel_feed_service
-            .spawn_guild_worker(http, guild_id)
-            .await;
-    })
-}

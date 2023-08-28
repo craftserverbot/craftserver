@@ -181,7 +181,8 @@ impl Subcommand for FeedEditWebhookCommand {
 
             let message_id = if matches!(feed, Feed::Edit(_)) {
                 let embed =
-                    FeedEmbed::via_ping((feed.host().to_string(), feed.port().to_u16())).await;
+                    FeedEmbed::new_from_address((feed.host().to_string(), feed.port().to_u16()))
+                        .await;
                 if let Some(ref webhook) = webhook {
                     let message = embed
                         .webhook(&http, webhook.id.0, webhook.token.clone())

@@ -1,6 +1,6 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use std::{collections::HashMap, str::FromStr, time::Duration};
+use std::{collections::HashMap, hash::Hash, str::FromStr, time::Duration};
 
 use async_trait::async_trait;
 use craftserver_models::feeds::{
@@ -10,7 +10,6 @@ use craftserver_models::feeds::{
     FeedInfo,
 };
 use craftserver_utils::AsU64;
-use elytra_ping::{ping_or_timeout, PingError, ServerPingInfo};
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
 use serde::Deserialize;
@@ -33,11 +32,7 @@ pub const PING_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[async_trait]
 pub trait RunnableFeed: FeedInfo {
-    async fn ping(&self) -> Result<(ServerPingInfo, Duration), PingError> {
-        ping_or_timeout(self.address(), PING_TIMEOUT).await
-    }
-
-    /// Ping the server referenced by this feed and update the status feed
+    /// Update the status feed.
     ///
     /// # Arguments
     ///
@@ -47,8 +42,9 @@ pub trait RunnableFeed: FeedInfo {
     ///
     /// If this is a standard feed and a message was sent (either due to the last status being different
     /// or `force_update` being enabled), returns the message.
-    async fn run(
+    async fn update(
         &self,
+        embed: &FeedEmbed,
         http: &Http,
         db_pool: &PgPool,
         force_update: bool,
@@ -57,27 +53,24 @@ pub trait RunnableFeed: FeedInfo {
 
 #[async_trait]
 impl RunnableFeed for StandardFeed {
-    async fn run(
+    async fn update(
         &self,
+        embed: &FeedEmbed,
         http: &Http,
         db_pool: &PgPool,
         force_update: bool,
     ) -> serenity::Result<Option<Message>> {
-        let ping_info = self.ping().await;
-
         let should_update = self
             .check_hash(
                 db_pool,
                 force_update,
-                ping_info.as_ref().ok().map(|ping| &ping.0),
+                Box::new(|hasher| embed.variant.hash(hasher)),
             )
             .await;
 
         if !should_update {
             return Ok(None);
         }
-
-        let embed = FeedEmbed::new(self.address(), ping_info);
 
         let message = match self.webhook_id {
             Some(webhook_id) => {
@@ -94,7 +87,7 @@ impl RunnableFeed for StandardFeed {
 
 #[async_trait]
 impl RunnableFeed for EditFeed {
-    /// Ping the server referenced by this feed and edit the status message with the result.
+    /// Edit the status message with the ping info.
     ///
     /// Skips any last-seen-status checks because editing a message won't spam the channel,
     /// create unreads, etc.
@@ -104,8 +97,9 @@ impl RunnableFeed for EditFeed {
     /// # Arguments
     ///
     /// * `db_pool` - Used to set [`EditFeed::message_id`] to `None` if the message was deleted
-    async fn run(
+    async fn update(
         &self,
+        embed: &FeedEmbed,
         http: &Http,
         db_pool: &PgPool,
         _force_update: bool,
@@ -115,11 +109,6 @@ impl RunnableFeed for EditFeed {
         let Some(message_id) = self.message_id else {
             return Err(MSG_DELETED);
         };
-
-        let as_std_feed = StandardFeed::from((*self).clone());
-        let ping_info = as_std_feed.ping().await;
-
-        let embed = FeedEmbed::new(as_std_feed.address(), ping_info);
 
         let res = match self.webhook_id {
             Some(webhook_id) => {
@@ -149,7 +138,7 @@ impl RunnableFeed for EditFeed {
                     .execute(db_pool).await;
 
                     if let Err(err) = res {
-                        eprintln!("ERROR: Failed to mark edit feed as deleted: {err}");
+                        sentry::capture_error(&err);
                     }
 
                     return Err(MSG_DELETED);
@@ -158,6 +147,23 @@ impl RunnableFeed for EditFeed {
         }
 
         res.map(|_| None)
+    }
+}
+
+#[async_trait]
+impl RunnableFeed for Feed {
+    async fn update(
+        &self,
+        embed: &FeedEmbed,
+        http: &Http,
+        db_pool: &PgPool,
+        force_update: bool,
+    ) -> serenity::Result<Option<Message>> {
+        match self {
+            Self::Standard(feed) => feed.update(embed, http, db_pool, force_update).await,
+            Self::Edit(feed) => feed.update(embed, http, db_pool, force_update).await,
+            Self::Sidebar(feed) => unimplemented!("Sidebar feeds are not yet implemented"),
+        }
     }
 }
 

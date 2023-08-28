@@ -3,17 +3,20 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use craftserver::{
     utils::{
-        feeds::{search_feeds, RunnableFeed},
+        feeds::{embed::FeedEmbed, search_feeds, RunnableFeed},
         CommandOptionsExt,
     },
     CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
-use craftserver_models::feeds::{
-    generic::{Feed, FeedReference},
-    standard::StandardFeed,
-    FeedInfo,
+use craftserver_models::{
+    feeds::{
+        generic::{Feed, FeedReference},
+        standard::StandardFeed,
+        FeedInfo,
+    },
+    GuildItemModel,
 };
-use craftserver_utils::AsI64;
+use craftserver_utils::{AsI64, AsU16};
 use serenity::{
     builder::CreateApplicationCommandOption,
     http::Http,
@@ -149,12 +152,13 @@ impl Subcommand for FeedResendCommand {
 ///
 /// Panics if the feed is a Sidebar Feed because they don't use messages.
 async fn resend(http: &Http, db_pool: PgPool, feed: Feed) -> Result<Option<Message>, String> {
+    let embed = FeedEmbed::new_from_address((feed.host().to_owned(), feed.port().to_u16())).await;
     // use the standard-feed logic to always send a new message instead of editing the old one
     let is_edit_feed = matches!(feed, Feed::Edit(_));
     let feed_as_standard = StandardFeed::try_from(feed).unwrap();
 
     let res = feed_as_standard
-        .run(http, &db_pool, true)
+        .update(&embed, http, &db_pool, true)
         .await
         .map_err(|err| format!(":x: {err}"));
 

@@ -20,10 +20,7 @@ use serenity::{
 use sqlx::query;
 
 use super::CommandResponse;
-use crate::{
-    commands::{feed::ensure_guild_feed_service, Subcommand},
-    Bot,
-};
+use crate::{commands::Subcommand, Bot};
 
 const NAME: &str = "edit-feed";
 
@@ -87,7 +84,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let channel_id = ChannelId::from(channel_id);
 
         let (address, port) = parse_address(address_string);
-        let embed = FeedEmbed::via_ping((address.clone(), port)).await;
+        let embed = FeedEmbed::new_from_address((address.clone(), port)).await;
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
             return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
         };
@@ -109,8 +106,6 @@ impl Subcommand for FeedCreateEditFeedCommand {
         .unwrap();
 
         println!("New edit feed for {address_string}");
-
-        ensure_guild_feed_service(self.bot.clone(), ctx.http.clone(), server_id);
 
         Some(
             format!(

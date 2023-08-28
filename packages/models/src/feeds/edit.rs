@@ -1,9 +1,11 @@
 use std::collections::HashSet;
 
 use async_trait::async_trait;
+use craftserver_utils::{AsI32, AsU16};
+use futures::{stream::BoxStream, StreamExt, TryStreamExt};
 use sqlx::{query, query_as, PgPool};
 
-use super::FeedInfo;
+use super::{AddressPortModel, FeedInfo};
 use crate::{GuildItemModel, IdModel};
 
 #[derive(Debug, Clone)]
@@ -55,6 +57,38 @@ impl GuildItemModel for EditFeed {
             .fetch_all(db_pool)
             .await
             .map(|rows| rows.into_iter().map(|row| row.guild_id).collect())
+    }
+}
+
+impl AddressPortModel for EditFeed {
+    fn all_addresses_and_ports(
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
+        query!(
+            "SELECT ip, port, COUNT(*) AS popularity \
+            FROM edit_feeds \
+            GROUP BY ip, port \
+            ORDER BY popularity DESC;
+        "
+        )
+        .fetch(db_pool)
+        .map_ok(|row| (row.ip, row.port.to_u16()))
+        .boxed()
+    }
+    fn all_with_address(
+        address: (String, u16),
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<Self>>
+    where
+        Self: Sized,
+    {
+        query_as!(
+            Self,
+            "select * from edit_feeds where ip = $1 and port = $2;",
+            address.0,
+            address.1.to_i32()
+        )
+        .fetch(db_pool)
     }
 }
 

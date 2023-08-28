@@ -1,34 +1,34 @@
-use std::hash::{Hash, Hasher};
+use std::hash::Hasher;
 
 use async_trait::async_trait;
 use craftserver_models::feeds::standard::StandardFeed;
-use elytra_ping::ServerPingInfo;
 use hashers::fx_hash::FxHasher64;
 use sqlx::{query, PgPool};
 
 #[async_trait]
 pub trait StandardFeedExt {
-    /// Check if the status of this feed has changed since the last time it was checked
+    /// Check if the feed needs to be updated by using `validator`
+    /// to compare the previous ping with the latest.
     ///
-    /// If it has, the new status's hash is stored in the database
-    async fn check_hash(
+    /// See also: [`FeedEmbedVariant::hash`]
+    async fn check_hash<'a>(
         &self,
         db_pool: &PgPool,
         force_update: bool,
-        status: Option<&ServerPingInfo>,
+        comparator: Box<dyn for<'b> FnOnce(&'b mut Box<dyn Hasher + Send>) + Send + 'a>,
     ) -> bool;
 }
 
 #[async_trait]
 impl StandardFeedExt for StandardFeed {
-    async fn check_hash(
+    async fn check_hash<'a>(
         &self,
         db_pool: &PgPool,
         force_update: bool,
-        status: Option<&ServerPingInfo>,
+        comparator: Box<dyn for<'b> FnOnce(&'b mut Box<dyn Hasher + Send>) + Send + 'a>,
     ) -> bool {
-        let mut hasher = FxHasher64::default();
-        status.hash(&mut hasher);
+        let mut hasher: Box<dyn Hasher + Send> = Box::<FxHasher64>::default();
+        comparator(&mut hasher);
         let hash = hasher.finish().to_string();
 
         if let Some(last_data_hash) = &self.last_data_hash {

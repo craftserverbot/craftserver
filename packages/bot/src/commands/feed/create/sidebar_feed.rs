@@ -23,10 +23,7 @@ use sqlx::query;
 use strum::{EnumMessage, IntoEnumIterator};
 
 use super::CommandResponse;
-use crate::{
-    commands::{feed::ensure_guild_feed_service, Subcommand},
-    Bot,
-};
+use crate::{commands::Subcommand, Bot};
 
 const NAME: &str = "sidebar-feed";
 
@@ -90,7 +87,11 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
         let address_string = options.get_string("address").unwrap();
-        let Ok(component) = options.get_from_str::<SidebarFeedComponent>("component").transpose().unwrap() else {
+        let Ok(component) = options
+            .get_from_str::<SidebarFeedComponent>("component")
+            .transpose()
+            .unwrap()
+        else {
             return Some(INVALID_AUTOCOMPLETION.into());
         };
         let category_id = options.get_snowflake("category");
@@ -119,9 +120,13 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
                 .await;
             let Ok(channel) = channel else {
                 interaction
-                    .create_followup_message(&ctx, |message|
-                        message.content(":x: Couldn't create a channel - check my permissions and try again.")
-                    ).await.unwrap();
+                    .create_followup_message(&ctx, |message| {
+                        message.content(
+                            ":x: Couldn't create a channel - check my permissions and try again.",
+                        )
+                    })
+                    .await
+                    .unwrap();
                 return;
             };
 
@@ -140,8 +145,6 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
             .unwrap();
 
             println!("New sidebar feed for {address_string}");
-
-            ensure_guild_feed_service(bot, ctx.http.clone(), server_id.0.to_i64());
 
             interaction
                 .create_followup_message(&ctx, |message| {

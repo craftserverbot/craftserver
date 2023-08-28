@@ -1,13 +1,14 @@
 [workspace]
 members = ["packages/*"]
 default-members = ["packages/bot"]
+resolver = "2"
 
 [workspace.dependencies]
 async-trait = "0.1.68"
 base64 = "0.21.2"
 dotenvy = "0.15.6"
 lazy_static = "1.4.0"
-elytra-ping = { git = "https://github.com/craftserverbot/elytra-ping.git", tag = "v1.2.0" }
+elytra-ping = { git = "https://github.com/craftserverbot/elytra-ping.git", tag = "v1.3.0" }
 regex = "1.7.0"
 serenity = { version = "0.11.5", default-features = false, features = [
     "builder",

@@ -1,5 +1,8 @@
 use async_trait::async_trait;
 use craftserver_utils::AsU16;
+use futures::stream::BoxStream;
+
+use crate::IdModel;
 
 pub mod edit;
 pub mod generic;
@@ -25,4 +28,16 @@ pub trait FeedInfo: Send + Sync {
     fn address(&self) -> (String, u16) {
         (self.host().to_owned(), self.port().to_u16())
     }
+}
+
+pub trait AddressPortModel: IdModel {
+    fn all_addresses_and_ports(
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<(String, u16)>>;
+    fn all_with_address(
+        address: (String, u16),
+        db_pool: &Self::DbPool,
+    ) -> BoxStream<'_, sqlx::Result<Self>>
+    where
+        Self: Sized;
 }
