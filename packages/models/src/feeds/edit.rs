@@ -1,8 +1,8 @@
-use std::{collections::HashSet, pin::Pin};
+use std::collections::HashSet;
 
 use async_trait::async_trait;
 use craftserver_utils::{AsI32, AsU16};
-use futures::{stream::BoxStream, Stream, StreamExt, TryStreamExt};
+use futures::{stream::BoxStream, StreamExt, TryStreamExt};
 use sqlx::{query, query_as, PgPool};
 
 use super::{AddressPortModel, FeedInfo};

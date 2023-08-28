@@ -1,8 +1,6 @@
-use std::pin::Pin;
-
 use async_trait::async_trait;
 use craftserver_utils::AsU16;
-use futures::{stream::BoxStream, Stream};
+use futures::stream::BoxStream;
 
 use crate::IdModel;
 
