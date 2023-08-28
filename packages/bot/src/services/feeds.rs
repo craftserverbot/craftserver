@@ -1,6 +1,7 @@
 use std::{
     env,
     error::Error,
+    fmt::Debug,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -43,24 +44,36 @@ impl FeedsService {
 
     async fn dispatch_feeds_at_address(
         address: (String, u16),
-        http: &Http,
+        http: Arc<Http>,
         db_pool: &PgPool,
     ) -> sqlx::Result<()> {
-        let embed = FeedEmbed::new_from_address(address.clone()).await;
+        let embed = Arc::new(FeedEmbed::new_from_address(address.clone()).await);
         let mut standard_feeds = Feed::all_with_address(address, db_pool);
         while let Some(feed) = standard_feeds.try_next().await? {
-            if let Err(err) = feed.update(&embed, http, db_pool, false).await {
-                eprintln!("Failed to update feed: {err}");
+            let embed = embed.clone();
+            let http = http.clone();
+            let db_pool = db_pool.clone();
+
+            // spawn a short-lived task to catch panics
+            if let Err(join_err) = tokio::spawn(async move {
+                if let Err(err) = feed.update(&embed, &http, &db_pool, false).await {
+                    eprintln!("error: failed to update feed: {:#?}", err);
+                }
+            })
+            .await
+            {
+                eprintln!("error: panic while updating feed: {}", join_err);
+                sentry::capture_error(&join_err);
             };
         }
         Ok(())
     }
 
-    async fn dispatch_all_feeds(http: &Http, db_pool: &PgPool) -> sqlx::Result<()> {
+    async fn dispatch_all_feeds(http: Arc<Http>, db_pool: &PgPool) -> sqlx::Result<()> {
         eprint!("debug: dispatching all feeds");
         let mut all_adresses = Feed::all_addresses_and_ports(db_pool);
         while let Some(address) = all_adresses.try_next().await? {
-            Self::dispatch_feeds_at_address(address, http, db_pool).await?;
+            Self::dispatch_feeds_at_address(address, http.clone(), db_pool).await?;
         }
         Ok(())
     }
@@ -108,7 +121,7 @@ impl Service for FeedsService {
 
                 let result = if let Some(tick_duration) = tick_duration {
                     next_tick += tick_duration;
-                    Self::dispatch_all_feeds(&http, &db_pool).await
+                    Self::dispatch_all_feeds(http.clone(), &db_pool).await
                 } else {
                     eprintln!("error: invalid FEED_UPDATE_INTERVAL, shutting down feed worker");
                     sentry::capture_message("Invalid FEED_UPDATE_INTERVAL", sentry::Level::Error);
