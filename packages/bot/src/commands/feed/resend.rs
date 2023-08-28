@@ -8,13 +8,10 @@ use craftserver::{
     },
     CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
-use craftserver_models::{
-    feeds::{
-        generic::{Feed, FeedReference},
-        standard::StandardFeed,
-        FeedInfo,
-    },
-    GuildItemModel,
+use craftserver_models::feeds::{
+    generic::{Feed, FeedReference},
+    standard::StandardFeed,
+    FeedInfo,
 };
 use craftserver_utils::{AsI64, AsU16};
 use serenity::{

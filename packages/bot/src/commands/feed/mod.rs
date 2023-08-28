@@ -2,10 +2,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
 use craftserver::{create_command_options, CommandOptions, Named};
-use craftserver_models::guild::Guild;
 use serenity::{
     builder::CreateApplicationCommand,
-    http::Http,
     model::{
         prelude::interaction::{
             application_command::ApplicationCommandInteraction,
@@ -15,7 +13,6 @@ use serenity::{
     },
     prelude::Context,
 };
-use tokio::task::JoinHandle;
 
 use self::{
     create::FeedCreateCommand, delete::FeedDeleteCommand, delete_all::FeedDeleteAllCommand,

@@ -162,7 +162,7 @@ impl RunnableFeed for Feed {
         match self {
             Self::Standard(feed) => feed.update(embed, http, db_pool, force_update).await,
             Self::Edit(feed) => feed.update(embed, http, db_pool, force_update).await,
-            Self::Sidebar(feed) => unimplemented!("Sidebar feeds are not yet implemented"),
+            Self::Sidebar(_) => unimplemented!("Sidebar feeds are not yet implemented"),
         }
     }
 }
