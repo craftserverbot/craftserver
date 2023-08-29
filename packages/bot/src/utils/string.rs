@@ -5,7 +5,7 @@ pub trait EscapeMarkdown {
     /// Escape all markdown formatting from the item.
     ///
     /// ```
-    /// # use craftserver::utils::string::EscapeMarkdown;
+    /// # use crate::utils::string::EscapeMarkdown;
     /// let input = "Some **unwanted** markdown formatting.";
     /// let escaped = input.escape_md();
     /// assert_eq!(escaped, "Some \\*\\*unwanted\\*\\* markdown formatting.");

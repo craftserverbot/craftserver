@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use craftserver::Named;
+use crate::utils::Named;
 use serenity::prelude::Context;
 
 pub mod feeds;

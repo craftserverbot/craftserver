@@ -37,7 +37,7 @@ macro_rules! combine_feed_vecs {
 
 impl Feed {
     /// Fetches all feeds from a guild that use messages to convey status (not sidebar feeds).
-    pub async fn all_message_feeds_in_guild(
+    pub async fn message_feeds_in_guild(
         guild_id: i64,
         db_pool: &PgPool,
     ) -> sqlx::Result<Vec<Self>> {
@@ -59,15 +59,19 @@ impl IdModel for Feed {
     type DbPool = PgPool;
 
     async fn get(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<Self> {
-        let (standard_feed, edit_feed) = tokio::join!(
+        // possible optimization hotspot
+        let (standard_feed, edit_feed, sidebar_feed) = tokio::join!(
             async move { StandardFeed::get(id, db_pool).await },
-            async move { EditFeed::get(id, db_pool).await }
+            async move { EditFeed::get(id, db_pool).await },
+            async move { SidebarFeed::get(id, db_pool).await },
         );
 
         if let Ok(standard_feed) = standard_feed {
             Ok(Self::Standard(standard_feed))
         } else if let Ok(edit_feed) = edit_feed {
             Ok(Self::Edit(edit_feed))
+        } else if let Ok(sidebar_feed) = sidebar_feed {
+            Ok(Self::Sidebar(sidebar_feed))
         } else {
             Err(sqlx::Error::RowNotFound)
         }
@@ -128,6 +132,8 @@ impl AddressPortModel for Feed {
               SELECT ip, port FROM standard_feeds \
               UNION ALL \
               SELECT ip, port FROM edit_feeds \
+              UNION ALL \
+              SELECT ip, port FROM sidebar_feeds \
             ) AS combined_tables \
             GROUP BY ip, port \
             ORDER BY popularity DESC;"
@@ -144,11 +150,13 @@ impl AddressPortModel for Feed {
         Self: Sized,
     {
         let standard_feeds = StandardFeed::all_with_address(address.clone(), db_pool);
-        let edit_feeds = EditFeed::all_with_address(address, db_pool);
+        let edit_feeds = EditFeed::all_with_address(address.clone(), db_pool);
+        let sidebar_feeds = SidebarFeed::all_with_address(address, db_pool);
 
         standard_feeds
             .map_ok(Self::Standard)
             .chain(edit_feeds.map_ok(Self::Edit))
+            .chain(sidebar_feeds.map_ok(Self::Sidebar))
             .boxed()
     }
 }
@@ -286,18 +294,36 @@ impl FeedReference {
 impl From<Feed> for FeedReference {
     fn from(feed: Feed) -> Self {
         match feed {
-            Feed::Standard(feed) => Self {
-                id: feed.id,
-                variant: FeedReferenceVariant::Standard,
-            },
-            Feed::Edit(feed) => Self {
-                id: feed.id,
-                variant: FeedReferenceVariant::Edit,
-            },
-            Feed::Sidebar(feed) => Self {
-                id: feed.id,
-                variant: FeedReferenceVariant::Sidebar,
-            },
+            Feed::Standard(feed) => feed.into(),
+            Feed::Edit(feed) => feed.into(),
+            Feed::Sidebar(feed) => feed.into(),
+        }
+    }
+}
+
+impl From<StandardFeed> for FeedReference {
+    fn from(feed: StandardFeed) -> Self {
+        Self {
+            id: feed.id,
+            variant: FeedReferenceVariant::Standard,
+        }
+    }
+}
+
+impl From<EditFeed> for FeedReference {
+    fn from(feed: EditFeed) -> Self {
+        Self {
+            id: feed.id,
+            variant: FeedReferenceVariant::Edit,
+        }
+    }
+}
+
+impl From<SidebarFeed> for FeedReference {
+    fn from(feed: SidebarFeed) -> Self {
+        Self {
+            id: feed.id,
+            variant: FeedReferenceVariant::Sidebar,
         }
     }
 }

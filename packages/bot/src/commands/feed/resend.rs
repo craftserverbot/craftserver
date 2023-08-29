@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use craftserver::{
-    utils::{
+use crate::utils::{
+    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
+    {
         feeds::{embed::FeedEmbed, search_feeds, RunnableFeed},
         CommandOptionsExt,
     },
-    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
 };
+use async_trait::async_trait;
 use craftserver_models::feeds::{
     generic::{Feed, FeedReference},
     standard::StandardFeed,
@@ -125,18 +125,11 @@ impl Subcommand for FeedResendCommand {
                 .0
                 .to_i64();
 
-            let all_feeds = Feed::all_message_feeds_in_guild(guild_id, &self.bot.db_pool)
+            let all_feeds = Feed::message_feeds_in_guild(guild_id, &self.bot.db_pool)
                 .await
                 .expect("failed to fetch feeds");
 
-            let search_results = search_feeds(search, all_feeds, ctx).await;
-
-            return Some(Box::new(move |autocomplete| {
-                for (name, id) in search_results.into_iter() {
-                    autocomplete.add_string_choice(name, id);
-                }
-                autocomplete
-            }));
+            return Some(search_feeds(search, all_feeds, ctx).await);
         }
 
         None

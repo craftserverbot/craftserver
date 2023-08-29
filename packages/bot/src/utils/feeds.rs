@@ -1,11 +1,17 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use std::{collections::HashMap, hash::Hash, str::FromStr, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    hash::Hash,
+    str::FromStr,
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use craftserver_models::feeds::{
     edit::EditFeed,
     generic::{Feed, FeedReference},
+    sidebar::SidebarFeed,
     standard::StandardFeed,
     FeedInfo,
 };
@@ -13,7 +19,9 @@ use craftserver_utils::AsU64;
 use futures::future::join_all;
 use ngrammatic::CorpusBuilder;
 use serde::Deserialize;
+use serde_json::{json, Value};
 use serenity::{
+    builder::CreateAutocompleteResponse,
     http::{Http, StatusCode},
     model::prelude::{interaction::application_command::CommandDataOption, *},
     prelude::*,
@@ -21,7 +29,12 @@ use serenity::{
 use snafu::{Backtrace, Snafu};
 use sqlx::PgPool;
 
-use self::{embed::FeedEmbed, feed_info::FeedInfoExt, standard::StandardFeedExt};
+use crate::commands::AutocompleteResponse;
+
+use self::{
+    embed::FeedEmbed, feed_info::FeedInfoExt, sidebar::SidebarFeedComponentExt,
+    standard::StandardFeedExt,
+};
 
 pub mod embed;
 pub mod feed_info;
@@ -151,6 +164,30 @@ impl RunnableFeed for EditFeed {
 }
 
 #[async_trait]
+impl RunnableFeed for SidebarFeed {
+    async fn update(
+        &self,
+        embed: &FeedEmbed,
+        http: &Http,
+        _db_pool: &PgPool,
+        _force_update: bool,
+    ) -> serenity::Result<Option<Message>> {
+        let channel_name = self.component.display(embed);
+        http.edit_channel(
+            self.channel_id.to_u64(),
+            json!({
+                "name": channel_name,
+            })
+            .as_object()
+            .unwrap(),
+            Some(&format!("Status feed for {}", self.address_string())),
+        )
+        .await?;
+        Ok(None)
+    }
+}
+
+#[async_trait]
 impl RunnableFeed for Feed {
     async fn update(
         &self,
@@ -162,7 +199,7 @@ impl RunnableFeed for Feed {
         match self {
             Self::Standard(feed) => feed.update(embed, http, db_pool, force_update).await,
             Self::Edit(feed) => feed.update(embed, http, db_pool, force_update).await,
-            Self::Sidebar(_) => unimplemented!("Sidebar feeds are not yet implemented"),
+            Self::Sidebar(feed) => feed.update(embed, http, db_pool, force_update).await,
         }
     }
 }
@@ -210,58 +247,52 @@ impl FeedReferenceExt for FeedReference {
 
 pub async fn search_feeds(
     search: String,
-    feed_list: Vec<Feed>,
+    feed_list: Vec<impl FeedInfo + Into<FeedReference> + 'static>,
     ctx: &Context,
-) -> Vec<(String, String)> {
-    // first we map each feed to their human-readable name and unique ID
-    let feeds = feed_list.into_iter().map(|feed| {
+) -> AutocompleteResponse {
+    let feed_display_tasks = feed_list.into_iter().map(|feed| {
         let ctx = ctx.clone();
         tokio::spawn(async move {
-            let name = feed.display_name(ctx).await;
-            let serialized = bincode::serialize(&FeedReference::from(feed)).unwrap();
-            let ref_string = String::from_utf8(base91::slice_encode(&serialized)).unwrap();
+            let display_name = feed.display_name(ctx).await;
+            let serialized = bincode::serialize(&feed.into()).unwrap();
+            let encoded = String::from_utf8(base91::slice_encode(&serialized)).unwrap();
 
-            (name, ref_string)
+            (display_name, encoded)
         })
     });
 
-    // wait for each task to finish processing
-    // also convert to hashmap for easy lookup after the fuzzy search
-    let mut feeds = join_all(feeds)
+    let mut feed_map: HashMap<String, String> = join_all(feed_display_tasks)
         .await
         .into_iter()
         .map(Result::unwrap)
-        .collect::<HashMap<_, _>>();
+        .collect();
 
-    // now we run a fuzzy search to rank each human-readable name
-    let search_results = if search.is_empty() {
-        // if the user hasn't typed anything yet
-        // we provide them with an overview of all feeds
-        feeds.keys().cloned().collect::<Vec<_>>()
+    let filtered_feeds = if search.is_empty() {
+        // running a fuzzy search here would remove all the names
+        feed_map
     } else {
-        // otherwise we generate a search index and run a fuzzy search
-        let mut corpus = CorpusBuilder::new().finish();
+        let corpus = CorpusBuilder::new().fill(feed_map.keys()).finish();
+        let search_results = corpus.search(&search, 0.0);
 
-        for name in feeds.keys() {
-            corpus.add_text(name);
-        }
-
-        corpus
-            // 0 threshold means we get as many results as possible
-            .search(&search, 0.0)
+        search_results
             .into_iter()
-            .map(|result| result.text)
-            .collect::<Vec<_>>()
+            .map(|search_result| feed_map.remove_entry(&search_result.text).unwrap())
+            .collect()
     };
 
-    // finally we can use our hashmap from earlier to get the unique ID back
-    search_results
-        .into_iter()
-        .map(|name| {
-            let id = feeds.remove(&name).unwrap();
-            (name, id)
-        })
-        .collect()
+    Box::new(|completion: &mut CreateAutocompleteResponse| {
+        completion.set_choices(Value::Array(
+            filtered_feeds
+                .into_iter()
+                .map(|(name, value)| {
+                    json!({
+                        "name": name,
+                        "value": value,
+                    })
+                })
+                .collect(),
+        ))
+    })
 }
 
 pub fn deserialize_bincode<T>(data: &str) -> bincode::Result<T>

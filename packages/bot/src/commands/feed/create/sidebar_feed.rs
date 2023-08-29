@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use craftserver::{
-    utils::{
-        feeds::{embed::parse_address, sidebar::SidebarFeedComponentExt, PING_TIMEOUT},
-        CommandOptionsExt,
+use crate::utils::{
+    feeds::{
+        embed::{parse_address, FeedEmbed},
+        sidebar::SidebarFeedComponentExt,
     },
-    CommandOptions, Named, INVALID_AUTOCOMPLETION,
+    CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
 };
+use async_trait::async_trait;
 use craftserver_models::feeds::sidebar::SidebarFeedComponent;
 use craftserver_utils::AsI64;
-use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -100,10 +99,8 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
 
         let parsed_address = parse_address(&address_string);
 
-        let ping_info = ping_or_timeout(parsed_address.clone(), PING_TIMEOUT)
-            .await
-            .ok();
-        let channel_name = component.display(ping_info.as_ref());
+        let embed = FeedEmbed::new_from_address_str(&address_string).await;
+        let channel_name = component.display(&embed);
 
         let interaction = interaction.clone();
         let bot = self.bot.clone();

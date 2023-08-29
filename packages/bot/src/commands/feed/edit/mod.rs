@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
+use crate::utils::{create_command_options, CommandOptions, Named};
 use async_trait::async_trait;
-use craftserver::{create_command_options, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -21,6 +21,7 @@ use crate::{
     Bot,
 };
 
+mod sidebar_feed;
 mod webhook;
 
 const NAME: &str = "edit";

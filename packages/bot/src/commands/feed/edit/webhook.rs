@@ -1,14 +1,12 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use craftserver::{
-    utils::{
-        feeds::{embed::FeedEmbed, search_feeds},
-        string::Utf8Truncate,
-        CommandOptionsExt, WEBHOOK_TOKEN_CACHE,
-    },
-    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
+use crate::utils::{
+    feeds::{embed::FeedEmbed, search_feeds},
+    string::Utf8Truncate,
+    CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
+    WEBHOOK_TOKEN_CACHE,
 };
+use async_trait::async_trait;
 use craftserver_models::{
     feeds::{
         generic::{Feed, FeedReference},
@@ -180,9 +178,7 @@ impl Subcommand for FeedEditWebhookCommand {
             let mut webhook_delete_failed = false;
 
             let message_id = if matches!(feed, Feed::Edit(_)) {
-                let embed =
-                    FeedEmbed::new_from_address((feed.host().to_string(), feed.port().to_u16()))
-                        .await;
+                let embed = FeedEmbed::new_from_feed(&feed).await;
                 if let Some(ref webhook) = webhook {
                     let message = embed
                         .webhook(&http, webhook.id.0, webhook.token.clone())
@@ -279,34 +275,20 @@ impl Subcommand for FeedEditWebhookCommand {
         interaction: &'a AutocompleteInteraction,
         options: CommandOptions<'a>,
     ) -> Option<AutocompleteResponse> {
-        let feed_option = options.get("feed")?;
-
-        if feed_option.focused {
-            let search = feed_option
-                .value
-                .as_ref()
-                .and_then(|value| value.as_str())
-                .map(|value| value.to_string())?;
+        if options.get("feed")?.focused {
+            let search = options.get_string("feed")?;
 
             let guild_id: i64 = interaction
                 .guild_id
                 .expect("must be run in a server")
                 .0
-                .try_into()
-                .expect("id too big to store");
+                .to_i64();
 
-            let all_feeds = Feed::all_in_guild(guild_id, &self.bot.db_pool)
+            let all_feeds = Feed::message_feeds_in_guild(guild_id, &self.bot.db_pool)
                 .await
                 .expect("failed to fetch feeds");
 
-            let search_results = search_feeds(search, all_feeds, ctx).await;
-
-            return Some(Box::new(move |autocomplete| {
-                for (name, id) in search_results.into_iter() {
-                    autocomplete.add_string_choice(name, id);
-                }
-                autocomplete
-            }));
+            return Some(search_feeds(search, all_feeds, ctx).await);
         }
 
         None

@@ -1,10 +1,7 @@
 use std::sync::Arc;
 
+use crate::utils::{feeds::embed::parse_address, CommandOptions, CommandOptionsExt, Named};
 use async_trait::async_trait;
-use craftserver::{
-    utils::{feeds::embed::parse_address, CommandOptionsExt},
-    CommandOptions, Named,
-};
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,

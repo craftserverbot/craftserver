@@ -7,6 +7,7 @@ use std::{
 
 use ansi_term::Style;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use craftserver_models::feeds::FeedInfo;
 use craftserver_utils::AsI64;
 use elytra_ping::{
     parse::{
@@ -234,8 +235,12 @@ impl FeedEmbed {
 
     /// Parse and ping the provided server info, then create an embed with its information
     pub async fn new_from_address_str(server: &str) -> Self {
-        let server = parse_address(server);
-        Self::new_from_address(server).await
+        Self::new_from_address(parse_address(server)).await
+    }
+
+    /// Ping the provided feed, then create an embed with its information
+    pub async fn new_from_feed(feed: &impl FeedInfo) -> Self {
+        Self::new_from_address(feed.address()).await
     }
 
     /// Respond to an interaction with this embed

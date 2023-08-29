@@ -9,8 +9,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use craftserver::{
-    utils::feeds::{embed::FeedEmbed, RunnableFeed},
+use crate::utils::{
+    feeds::{embed::FeedEmbed, RunnableFeed},
     Named,
 };
 use craftserver_models::feeds::{generic::Feed, AddressPortModel};

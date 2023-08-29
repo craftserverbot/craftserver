@@ -1,16 +1,25 @@
-use std::time::Duration;
-
 use craftserver_models::feeds::sidebar::SidebarFeedComponent;
-use elytra_ping::ServerPingInfo;
 
-use crate::utils::string::Utf8Truncate;
+use super::embed::FeedEmbed;
+use crate::utils::{feeds::embed::FeedEmbedVariant, string::Utf8Truncate};
 
 pub trait SidebarFeedComponentExt {
-    fn display(&self, ping_info: Option<&(ServerPingInfo, Duration)>) -> String;
+    #[must_use]
+    fn display(&self, embed: &FeedEmbed) -> String;
 }
 
 impl SidebarFeedComponentExt for SidebarFeedComponent {
-    fn display(&self, ping_info: Option<&(ServerPingInfo, Duration)>) -> String {
+    fn display(&self, embed: &FeedEmbed) -> String {
+        let (data, duration) = match &embed.variant {
+            FeedEmbedVariant::Ok(data, duration) => (data, duration),
+            FeedEmbedVariant::ParseErr(_) => {
+                return "Server unavailable".to_string();
+            }
+            FeedEmbedVariant::Err => {
+                return "Server offline".to_string();
+            }
+        };
+
         let prefix = match self {
             SidebarFeedComponent::PlayerCount | SidebarFeedComponent::PlayerCountAndLimit => {
                 "Players: "
@@ -22,24 +31,18 @@ impl SidebarFeedComponentExt for SidebarFeedComponent {
         const UNKNOWN: &str = "Unknown";
 
         let data = match self {
-            SidebarFeedComponent::PlayerCount => ping_info
-                .and_then(|info| info.0.players.as_ref())
+            SidebarFeedComponent::PlayerCount => data
+                .players
+                .as_ref()
                 .map(|players| players.online.to_string())
                 .unwrap_or_else(|| UNKNOWN.to_string()),
-            SidebarFeedComponent::PlayerCountAndLimit => ping_info
-                .and_then(|info| info.0.players.as_ref())
+            SidebarFeedComponent::PlayerCountAndLimit => data
+                .players
+                .as_ref()
                 .map(|players| format!("{}/{}", players.online, players.max))
                 .unwrap_or_else(|| UNKNOWN.to_string()),
-            SidebarFeedComponent::PingLatency => ping_info
-                .map(|info| info.1.as_millis().to_string())
-                .unwrap_or_else(|| UNKNOWN.to_string()),
-            SidebarFeedComponent::IsOnline => {
-                if ping_info.is_some() {
-                    "Online".to_string()
-                } else {
-                    "Offline".to_string()
-                }
-            }
+            SidebarFeedComponent::PingLatency => format!("{}ms", duration.as_millis()),
+            SidebarFeedComponent::IsOnline => "Server online".to_string(),
         };
 
         let mut display_string = format!("{}{}", prefix, data);

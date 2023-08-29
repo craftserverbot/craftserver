@@ -1,7 +1,7 @@
 use std::{fmt::Display, sync::Arc};
 
+use crate::utils::{string::Utf8Truncate, CommandOptions, Named};
 use async_trait::async_trait;
-use craftserver::{utils::string::Utf8Truncate, CommandOptions, Named};
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,

@@ -1,16 +1,16 @@
 use std::{sync::Arc, time::Duration};
 
-use async_trait::async_trait;
-use craftserver::{
-    utils::{
+use crate::utils::{
+    CommandOptions, Named,
+    {
         feeds::{
             embed::{parse_address, FeedEmbed},
             PING_TIMEOUT,
         },
         CommandOptionsExt,
     },
-    CommandOptions, Named,
 };
+use async_trait::async_trait;
 use elytra_ping::ping_or_timeout;
 use serenity::{
     builder::CreateApplicationCommand,

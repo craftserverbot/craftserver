@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
+use crate::utils::{create_command_options, CommandOptions, Named};
 use async_trait::async_trait;
-use craftserver::{create_command_options, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -17,7 +17,9 @@ use serenity::{
 use self::{edit_feed::FeedDeleteEditFeedCommand, standard_feed::FeedDeleteStandardFeedCommand};
 use super::CommandResponse;
 use crate::{
-    commands::{AutocompleteResponse, Subcommand},
+    commands::{
+        feed::delete::sidebar_feed::FeedDeleteSidebarFeedCommand, AutocompleteResponse, Subcommand,
+    },
     Bot,
 };
 
@@ -50,8 +52,8 @@ impl Subcommand for FeedDeleteCommand {
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
             Box::new(FeedDeleteStandardFeedCommand::new(bot.clone())),
-            Box::new(FeedDeleteEditFeedCommand::new(bot)),
-            // Box::new(FeedDeleteSidebarFeedCommand::new(bot)),
+            Box::new(FeedDeleteEditFeedCommand::new(bot.clone())),
+            Box::new(FeedDeleteSidebarFeedCommand::new(bot)),
         ]
     }
 

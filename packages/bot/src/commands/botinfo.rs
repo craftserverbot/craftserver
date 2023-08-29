@@ -1,11 +1,9 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use craftserver::{
-    get_version_string,
-    utils::{add_support_server_button, CommandOptionsExt},
-    CommandOptions, Named,
+use crate::utils::{
+    add_support_server_button, get_version_string, CommandOptions, CommandOptionsExt, Named,
 };
+use async_trait::async_trait;
 use psutil::{cpu::CpuPercentCollector, memory};
 use rand::seq::SliceRandom;
 use serenity::{

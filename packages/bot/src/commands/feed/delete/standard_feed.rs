@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use craftserver::{
-    utils::{feeds::search_feeds, CommandOptionsExt},
-    CommandOptions, Named, INVALID_AUTOCOMPLETION, MISSING_FEED,
+use crate::utils::{
+    feeds::search_feeds, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
+    MISSING_FEED,
 };
+use async_trait::async_trait;
 use craftserver_models::{
     feeds::{
         generic::{Feed, FeedReference},
@@ -147,14 +147,7 @@ impl Subcommand for FeedDeleteStandardFeedCommand {
                 .map(Feed::from)
                 .collect();
 
-            let search_results = search_feeds(search, all_feeds, ctx).await;
-
-            return Some(Box::new(move |autocomplete| {
-                for (name, id) in search_results.into_iter() {
-                    autocomplete.add_string_choice(name, id);
-                }
-                autocomplete
-            }));
+            return Some(search_feeds(search, all_feeds, ctx).await);
         }
 
         None

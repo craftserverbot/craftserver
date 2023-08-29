@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
+use crate::utils::{map_named, CommandOptions, Named};
 use async_trait::async_trait;
-use craftserver::{map_named, CommandOptions, Named};
 use serenity::{
     builder::{
         CreateApplicationCommand, CreateApplicationCommandOption, CreateAutocompleteResponse,

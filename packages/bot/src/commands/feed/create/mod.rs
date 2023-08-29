@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
+use crate::utils::{create_command_options, CommandOptions, Named};
 use async_trait::async_trait;
-use craftserver::{create_command_options, CommandOptions, Named};
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -12,7 +12,10 @@ use serenity::{
 
 use self::{edit_feed::FeedCreateEditFeedCommand, standard_feed::FeedCreateStandardFeedCommand};
 use super::CommandResponse;
-use crate::{commands::Subcommand, Bot};
+use crate::{
+    commands::{feed::create::sidebar_feed::FeedCreateSidebarFeedCommand, Subcommand},
+    Bot,
+};
 
 mod edit_feed;
 mod sidebar_feed;
@@ -43,8 +46,8 @@ impl Subcommand for FeedCreateCommand {
     fn subcommands(bot: Arc<Bot>) -> Vec<Box<dyn Subcommand>> {
         vec![
             Box::new(FeedCreateStandardFeedCommand::new(bot.clone())),
-            Box::new(FeedCreateEditFeedCommand::new(bot)),
-            // Box::new(FeedCreateSidebarFeedCommand::new(bot)),
+            Box::new(FeedCreateEditFeedCommand::new(bot.clone())),
+            Box::new(FeedCreateSidebarFeedCommand::new(bot)),
         ]
     }
 
