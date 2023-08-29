@@ -37,6 +37,7 @@ pub struct SidebarFeed {
     pub channel_id: i64,
     pub guild_id: i64,
     pub component: SidebarFeedComponent,
+    pub last_data_hash: Option<String>,
 }
 
 #[async_trait]
@@ -47,7 +48,7 @@ impl IdModel for SidebarFeed {
         // sqlx can't handle enums at compile time so we have to manually cast it 🫡
         query_as!(
             Self,
-            "select id, ip, port, channel_id, guild_id,\
+            "select id, ip, port, channel_id, guild_id, last_data_hash, \
             component as \"component: SidebarFeedComponent\" from sidebar_feeds where id = $1;",
             id
         )
@@ -60,7 +61,7 @@ impl GuildItemModel for SidebarFeed {
     async fn all_in_guild(guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<Vec<Self>> {
         query_as!(
             Self,
-            "select id, ip, port, channel_id, guild_id,\
+            "select id, ip, port, channel_id, guild_id, last_data_hash, \
             component as \"component: SidebarFeedComponent\" from sidebar_feeds where guild_id = $1;",
             guild_id
         )
@@ -110,7 +111,7 @@ impl AddressPortModel for SidebarFeed {
     {
         query_as!(
             Self,
-            "select id, ip, port, channel_id, guild_id, \
+            "select id, ip, port, channel_id, guild_id, last_data_hash, \
             component as \"component: SidebarFeedComponent\"  from sidebar_feeds where ip = $1 and port = $2;",
             address.0,
             address.1.to_i32()
@@ -147,5 +148,9 @@ impl FeedInfo for SidebarFeed {
 
     fn uses_messages(&self) -> bool {
         false
+    }
+
+    fn table_name(&self) -> &'static str {
+        "sidebar_feeds"
     }
 }

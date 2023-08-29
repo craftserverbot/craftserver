@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, ip, port, channel_id, guild_id,component as \"component: SidebarFeedComponent\" from sidebar_feeds where id = $1;",
+  "query": "select id, ip, port, channel_id, guild_id, last_data_hash, component as \"component: SidebarFeedComponent\"  from sidebar_feeds where ip = $1 and port = $2;",
   "describe": {
     "columns": [
       {
@@ -30,6 +30,11 @@
       },
       {
         "ordinal": 5,
+        "name": "last_data_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
         "name": "component: SidebarFeedComponent",
         "type_info": {
           "Custom": {
@@ -48,6 +53,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Int4"
       ]
     },
@@ -57,8 +63,9 @@
       false,
       false,
       false,
+      true,
       false
     ]
   },
-  "hash": "c5c85ac6f3152dc08627c5b174be7735a4bc744e64374c649d7aee94eaae1ef8"
+  "hash": "257844c0d345f22f3d1894ebc20bdba9295a209e162e286301d57c4636b78233"
 }

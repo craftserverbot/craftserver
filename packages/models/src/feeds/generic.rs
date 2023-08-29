@@ -236,6 +236,14 @@ impl FeedInfo for Feed {
             Self::Sidebar(_) => false,
         }
     }
+
+    fn table_name(&self) -> &'static str {
+        match self {
+            Self::Standard(feed) => feed.table_name(),
+            Self::Edit(feed) => feed.table_name(),
+            Self::Sidebar(feed) => feed.table_name(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug)]

@@ -155,4 +155,8 @@ impl FeedInfo for StandardFeed {
     fn uses_messages(&self) -> bool {
         true
     }
+
+    fn table_name(&self) -> &'static str {
+        "standard_feeds"
+    }
 }

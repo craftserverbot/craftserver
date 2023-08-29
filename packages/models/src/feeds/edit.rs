@@ -121,4 +121,8 @@ impl FeedInfo for EditFeed {
     fn uses_messages(&self) -> bool {
         true
     }
+
+    fn table_name(&self) -> &'static str {
+        "edit_feeds"
+    }
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sidebar_feeds set last_data_hash = $1 where id = $2;",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "509d942af4410a58a5680b6c1e2cb8962f9fb79081bb35628d155b2e706f4da9"
+}

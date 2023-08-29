@@ -24,6 +24,8 @@ pub trait FeedInfo: Send + Sync {
     fn address_string(&self) -> String {
         format!("{}:{}", self.host(), self.port())
     }
+    /// Returns the name of the database table that stores this feed.
+    fn table_name(&self) -> &'static str;
 
     fn address(&self) -> (String, u16) {
         (self.host().to_owned(), self.port().to_u16())

@@ -32,14 +32,13 @@ use sqlx::PgPool;
 use crate::commands::AutocompleteResponse;
 
 use self::{
-    embed::FeedEmbed, feed_info::FeedInfoExt, sidebar::SidebarFeedComponentExt,
-    standard::StandardFeedExt,
+    embed::FeedEmbed, feed_info::FeedInfoExt, hash::HashedFeed, sidebar::SidebarFeedComponentExt,
 };
 
 pub mod embed;
 pub mod feed_info;
+pub mod hash;
 pub mod sidebar;
-pub mod standard;
 
 pub const PING_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -169,20 +168,30 @@ impl RunnableFeed for SidebarFeed {
         &self,
         embed: &FeedEmbed,
         http: &Http,
-        _db_pool: &PgPool,
-        _force_update: bool,
+        db_pool: &PgPool,
+        force_update: bool,
     ) -> serenity::Result<Option<Message>> {
-        let channel_name = self.component.display(embed);
-        http.edit_channel(
-            self.channel_id.to_u64(),
-            json!({
-                "name": channel_name,
-            })
-            .as_object()
-            .unwrap(),
-            Some(&format!("Status feed for {}", self.address_string())),
-        )
-        .await?;
+        let new_channel_name = self.component.display(embed);
+        let should_update = self
+            .check_hash(
+                db_pool,
+                force_update,
+                Box::new(|hasher| new_channel_name.hash(hasher)),
+            )
+            .await;
+        if should_update {
+            http.edit_channel(
+                self.channel_id.to_u64(),
+                json!({
+                    "name": new_channel_name,
+                })
+                .as_object()
+                .unwrap(),
+                Some(&format!("Status feed for {}", self.address_string())),
+            )
+            .await?;
+        }
+
         Ok(None)
     }
 }
