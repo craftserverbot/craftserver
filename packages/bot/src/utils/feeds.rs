@@ -254,6 +254,7 @@ impl FeedReferenceExt for FeedReference {
     }
 }
 
+#[must_use]
 pub async fn search_feeds(
     search: String,
     feed_list: Vec<impl FeedInfo + Into<FeedReference> + 'static>,

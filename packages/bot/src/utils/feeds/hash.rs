@@ -7,6 +7,7 @@ use sqlx::{query, PgPool, QueryBuilder};
 
 #[async_trait]
 pub trait HashedFeed: FeedInfo {
+    #[must_use]
     fn last_data_hash(&self) -> Option<&str>;
     /// Check if the feed needs to be updated by using `validator`
     /// to compare the previous ping with the latest.

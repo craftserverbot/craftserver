@@ -8,7 +8,9 @@ use crate::utils::string::Utf8Truncate;
 /// Extra functions for [`FeedInfo`] that make API calls.
 #[async_trait]
 pub trait FeedInfoExt {
+    #[must_use]
     async fn channel_name(&self, ctx: impl CacheHttp) -> serenity::Result<String>;
+    #[must_use]
     async fn display_name(&self, ctx: impl CacheHttp) -> String;
 }
 
