@@ -43,6 +43,11 @@ const SPLASHES: &[&str] = &[
     "The creeper was a mistake.",
     "Minecraft was officially released on November 18, 2011.",
     "There are more than 18 quintillion possible Minecraft worlds.",
+    "The world border is 30 million blocks from spawn.",
+    "It would take about 54 days to walk to Minecraft's world border.",
+    "Minecraft is the best-selling video game of all time.",
+    "Minecraft: Pi Edition is a modified Pocket Edition alpha version",
+    "The Nether is 1/8 the size of the overworld.",
 ];
 
 #[async_trait]
