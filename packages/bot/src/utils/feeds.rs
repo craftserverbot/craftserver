@@ -1,11 +1,6 @@
 //! Utilities for interacting with feeds, including searching for feeds and creating display names.
 
-use std::{
-    collections::{HashMap, HashSet},
-    hash::Hash,
-    str::FromStr,
-    time::Duration,
-};
+use std::{collections::HashMap, hash::Hash, str::FromStr, time::Duration};
 
 use async_trait::async_trait;
 use craftserver_models::feeds::{

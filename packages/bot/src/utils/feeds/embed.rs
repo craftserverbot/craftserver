@@ -5,7 +5,6 @@ use std::{
     time::Duration,
 };
 
-use ansi_term::Style;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use craftserver_models::feeds::FeedInfo;
 use craftserver_utils::AsI64;
@@ -18,6 +17,7 @@ use elytra_ping::{
 };
 use indoc::indoc;
 use lazy_static::lazy_static;
+use nu_ansi_term::Style;
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serde_json::to_value;

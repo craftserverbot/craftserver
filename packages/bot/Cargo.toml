@@ -24,7 +24,7 @@ serde_json.workspace = true
 serde.workspace = true
 ngrammatic.workspace = true
 futures.workspace = true
-ansi_term.workspace = true
+nu-ansi-term.workspace = true
 unindent.workspace = true
 rand.workspace = true
 hashers.workspace = true
@@ -40,6 +40,7 @@ chrono.workspace = true
 craftserver-utils = { path = "../utils" }
 craftserver-models = { path = "../models" }
 psutil.workspace = true
+
 
 [build-dependencies]
 cargo-lock = "9.0.0"
