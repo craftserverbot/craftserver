@@ -8,7 +8,10 @@ use crate::utils::{
     CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
 };
 use async_trait::async_trait;
-use craftserver_models::feeds::sidebar::SidebarFeedComponent;
+use craftserver_models::{
+    feeds::sidebar::{SidebarFeed, SidebarFeedComponent},
+    GuildItemModel,
+};
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -96,6 +99,16 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
         let category_id = options.get_snowflake("category");
 
         let server_id = interaction.guild_id.expect("must be run in a server");
+
+        let total_sidebar_feeds =
+            SidebarFeed::all_ids_in_guild(server_id.0.to_i64(), &self.bot.db_pool)
+                .await
+                .unwrap()
+                .len();
+
+        if total_sidebar_feeds >= 5 {
+            return Some(":x: You can only have up to 5 sidebar feeds per server.".into());
+        }
 
         let parsed_address = parse_address(&address_string);
 
