@@ -12,6 +12,7 @@ target_host='vps-server'
 quiet=''
 skip_build=''
 dry_run=''
+no_backup=''
 profile='release'
 
 print() {
@@ -40,7 +41,7 @@ print_usage() {
     exit 1
 }
 
-while getopts 'fqsdH:p:h' flag; do
+while getopts 'fqsdH:p:Bh' flag; do
     case "${flag}" in
         f)
             force='true' ;;
@@ -56,6 +57,8 @@ while getopts 'fqsdH:p:h' flag; do
             target_host="${OPTARG}" ;;
         p)
             profile="${OPTARG}" ;;
+        B)
+            no_backup='true' ;;
         *)
             print_usage ;;
     esac
@@ -81,6 +84,13 @@ if [[ -z $skip_build ]]; then
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-unknown-linux-gnu-gcc
     export TARGET_CC=$(which x86_64-unknown-linux-gnu-gcc)
     cargo build --target=x86_64-unknown-linux-gnu --profile "${profile}" --package craftserver
+fi
+
+if [[ -z $no_backup ]]; then
+    print "Backing up database"
+    BACKUP_PATH="/var/craftserver/backup.sql.gz"
+    ssh -l root "${target_host}" "pg_dump -d craftserver -h localhost -U craftserver -Z 9 > '${BACKUP_PATH}'"
+    rsync -Pvz "root@${target_host}:${BACKUP_PATH}" "./backup.sql.gz"
 fi
 
 if [[ -n $dry_run ]]; then
