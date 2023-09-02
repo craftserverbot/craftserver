@@ -20,6 +20,7 @@ use serenity::{cache, http::Http, prelude::Context};
 use snafu::{Backtrace, Snafu};
 use sqlx::PgPool;
 use tokio::time::sleep_until;
+use topgg::NewStats;
 
 use super::Service;
 
@@ -40,6 +41,22 @@ impl ServerListService {
         Self {
             db_pool,
             shutdown_signal: None,
+        }
+    }
+
+    async fn post_stats(dlist: &DiscordlistClient, topgg: &topgg::Client, guild_count: u64) {
+        let dlist_result = dlist.set_guild_count(guild_count).await;
+        let stats = NewStats::count_based(guild_count, None);
+        let topgg_result = topgg.post_stats(stats).await;
+
+        if let Err(err) = dlist_result {
+            eprintln!("error: failed to update guild counts: {err}");
+            sentry::capture_error(&err);
+        }
+
+        if let Err(err) = topgg_result {
+            eprintln!("error: failed to update guild counts: {err}");
+            sentry::capture_error(&err);
         }
     }
 }
@@ -69,6 +86,10 @@ impl Service for ServerListService {
                 env::var("DISCORDLIST_TOKEN").expect("DISCORDLIST_TOKEN should be set");
             let dlist_client = DiscordlistClient::new(dist_token, bot_id, Duration::from_secs(5))
                 .expect("bot should have a valid TLS configuration");
+
+            let topgg_token = env::var("TOPGG_TOKEN").expect("TOPGG_TOKEN should be set");
+            let topgg_client = topgg::Client::new(topgg_token);
+
             let mut next_tick = Instant::now();
 
             loop {
@@ -83,12 +104,11 @@ impl Service for ServerListService {
                     .and_then(|var| var.parse::<f64>().ok())
                     .and_then(|mins| Duration::try_from_secs_f64(mins * 60.0).ok());
 
-                let result = if let Some(tick_duration) = tick_duration {
+                if let Some(tick_duration) = tick_duration {
                     next_tick += tick_duration;
-                    println!("updating guild count: {}", cache.guild_count());
-                    dlist_client
-                        .set_guild_count(cache.guild_count() as u64)
-                        .await
+
+                    Self::post_stats(&dlist_client, &topgg_client, cache.guild_count() as u64)
+                        .await;
                 } else {
                     eprintln!(
                         "error: invalid GUILD_UPDATE_INTERVAL, shutting down guild count worker"
@@ -96,11 +116,6 @@ impl Service for ServerListService {
                     sentry::capture_message("Invalid GUILD_UPDATE_INTERVAL", sentry::Level::Error);
                     break;
                 };
-
-                if let Err(err) = result {
-                    eprintln!("error: failed to update guild counts: {err}");
-                    sentry::capture_error(&err);
-                }
             }
         });
 
