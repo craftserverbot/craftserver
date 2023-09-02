@@ -25,11 +25,14 @@ use serenity::{
     builder::{CreateEmbed, CreateMessage, EditMessage},
     http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, Http},
     json::hashmap_to_json_map,
-    model::prelude::{
-        interaction::{
-            application_command::ApplicationCommandInteraction, InteractionResponseType,
+    model::{
+        prelude::{
+            interaction::{
+                application_command::ApplicationCommandInteraction, InteractionResponseType,
+            },
+            AttachmentType, ChannelId, Message,
         },
-        AttachmentType, ChannelId, Message,
+        Timestamp,
     },
     utils::{Color, MessageBuilder},
 };
@@ -103,6 +106,8 @@ impl FeedEmbed {
 
     fn create_embed(&self) -> impl FnOnce(&mut CreateEmbed) -> &mut CreateEmbed + '_ {
         |embed| {
+            embed.timestamp(Timestamp::now());
+
             let address_string = {
                 let mut ip = self.address.0.clone();
                 if self.address.1 != 25565 {
@@ -128,7 +133,7 @@ impl FeedEmbed {
                 footer_components.push(latency);
             }
 
-            let footer_text = footer_components.join(" • ");
+            let footer_text = footer_components.join("\u{2004}•\u{2004}");
             if !footer_text.is_empty() {
                 embed.footer(|footer| footer.text(footer_text));
             }
