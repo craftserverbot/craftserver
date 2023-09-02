@@ -29,7 +29,7 @@ use serenity::{
     },
     prelude::*,
 };
-use services::{feeds::FeedsService, Service};
+use services::{feeds::FeedsService, server_list::ServerListService, Service};
 use sqlx::{postgres::PgPoolOptions, Pool, Postgres};
 use tokio::sync::RwLock;
 
@@ -48,6 +48,7 @@ pub struct Bot {
 pub struct Services {
     pub all: AllServices,
     pub status_feed: Arc<RwLock<FeedsService>>,
+    pub server_list: Arc<RwLock<ServerListService>>,
 }
 
 struct Handler {
@@ -66,8 +67,10 @@ impl Handler {
     }
 
     fn create_all_services(services: &mut Services) {
-        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> =
-            vec![Box::new(services.status_feed.clone())];
+        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> = vec![
+            Box::new(services.status_feed.clone()),
+            Box::new(services.server_list.clone()),
+        ];
         let all_services = map_named(all_services);
         services.all = all_services;
     }
@@ -76,6 +79,7 @@ impl Handler {
         let mut services = Services {
             all: HashMap::new(),
             status_feed: Arc::new(RwLock::new(FeedsService::new(db_pool.clone()))),
+            server_list: Arc::new(RwLock::new(ServerListService::new(db_pool.clone()))),
         };
 
         let services = tokio::task::spawn_blocking(move || {
