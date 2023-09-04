@@ -13,7 +13,7 @@ use elytra_ping::{
         fancy_string::{FancyText, FancyTextComponent},
         ServerDescription,
     },
-    ping_or_timeout, PingError, ServerPingInfo,
+    ping_or_timeout, JavaServerInfo, PingError,
 };
 use indoc::indoc;
 use lazy_static::lazy_static;
@@ -44,7 +44,7 @@ use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 
 #[derive(Debug, Clone)]
 pub enum FeedEmbedVariant {
-    Ok(ServerPingInfo, Duration),
+    Ok(JavaServerInfo, Duration),
     ParseErr(Option<String>),
     Err,
 }
@@ -85,7 +85,7 @@ pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
 impl FeedEmbed {
     pub fn new(
         address: (String, u16),
-        response: Result<(ServerPingInfo, Duration), PingError>,
+        response: Result<(JavaServerInfo, Duration), PingError>,
     ) -> Self {
         let variant = match response {
             Ok((ping, latency)) => FeedEmbedVariant::Ok(ping, latency),
