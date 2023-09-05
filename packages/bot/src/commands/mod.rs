@@ -18,6 +18,7 @@ use crate::Bot;
 pub mod botinfo;
 pub mod feed;
 pub mod view;
+pub mod view_bedrock;
 
 pub enum CommandResponse<'a> {
     Defer,

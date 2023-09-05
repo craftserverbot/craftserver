@@ -9,6 +9,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use craftserver_models::feeds::FeedInfo;
 use craftserver_utils::AsI64;
 use elytra_ping::{
+    bedrock::{BedrockPingError, BedrockServerInfo},
     parse::{
         fancy_string::{FancyText, FancyTextComponent},
         ServerDescription,
@@ -101,6 +102,21 @@ impl FeedEmbed {
                 _ => None,
             },
             variant,
+        }
+    }
+
+    pub fn new_bedrock(
+        address: (String, u16),
+        response: Result<(BedrockServerInfo, Duration), BedrockPingError>,
+    ) -> Self {
+        Self {
+            address,
+            attachment: None,
+            variant: match response {
+                Ok((ping, latency)) => FeedEmbedVariant::Ok(ping.into(), latency),
+                Err(BedrockPingError::ServerInfoParse { .. }) => FeedEmbedVariant::ParseErr(None),
+                Err(_) => FeedEmbedVariant::Err,
+            },
         }
     }
 
