@@ -21,6 +21,7 @@ pub trait FeedInfo: Send + Sync {
     fn webhook_id(&self) -> Option<i64>;
     /// Returns whether or not this feed uses Discord messages to convey status.
     fn uses_messages(&self) -> bool;
+    fn is_bedrock(&self) -> bool;
     fn address_string(&self) -> String {
         format!("{}:{}", self.host(), self.port())
     }
@@ -34,9 +35,11 @@ pub trait FeedInfo: Send + Sync {
 
 pub trait AddressPortModel: IdModel {
     fn all_addresses_and_ports(
+        bedrock: bool,
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<(String, u16)>>;
     fn all_with_address(
+        bedrock: bool,
         address: (String, u16),
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<Self>>

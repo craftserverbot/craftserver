@@ -18,6 +18,7 @@ pub struct StandardFeed {
     pub guild_id: i64,
     pub last_data_hash: Option<String>,
     pub webhook_id: Option<i64>,
+    pub is_bedrock: bool,
 }
 
 #[async_trait]
@@ -71,26 +72,31 @@ impl From<EditFeed> for StandardFeed {
             last_data_hash: None,
             port: value.port,
             webhook_id: value.webhook_id,
+            is_bedrock: value.is_bedrock,
         }
     }
 }
 
 impl AddressPortModel for StandardFeed {
     fn all_addresses_and_ports(
+        bedrock: bool,
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
         query!(
             "SELECT ip, port, COUNT(*) AS popularity \
             FROM standard_feeds \
+            WHERE is_bedrock = $1 \
             GROUP BY ip, port \
             ORDER BY popularity DESC;
-        "
+        ",
+            bedrock
         )
         .fetch(db_pool)
         .map_ok(|row| (row.ip, row.port.to_u16()))
         .boxed()
     }
     fn all_with_address(
+        bedrock: bool,
         address: (String, u16),
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<Self>>
@@ -99,9 +105,10 @@ impl AddressPortModel for StandardFeed {
     {
         query_as!(
             Self,
-            "select * from standard_feeds where ip = $1 and port = $2;",
+            "select * from standard_feeds where ip = $1 and port = $2 and is_bedrock = $3;",
             address.0,
-            address.1.to_i32()
+            address.1.to_i32(),
+            bedrock,
         )
         .fetch(db_pool)
     }
@@ -158,5 +165,9 @@ impl FeedInfo for StandardFeed {
 
     fn table_name(&self) -> &'static str {
         "standard_feeds"
+    }
+
+    fn is_bedrock(&self) -> bool {
+        self.is_bedrock
     }
 }

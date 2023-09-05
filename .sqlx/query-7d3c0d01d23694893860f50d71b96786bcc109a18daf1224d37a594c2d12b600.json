@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT ip, port, COUNT(*) AS popularity FROM edit_feeds GROUP BY ip, port ORDER BY popularity DESC;\n        ",
+  "query": "SELECT ip, port, COUNT(*) AS popularity FROM sidebar_feeds WHERE is_bedrock = $1 GROUP BY ip, port ORDER BY popularity DESC;\n        ",
   "describe": {
     "columns": [
       {
@@ -20,7 +20,9 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Bool"
+      ]
     },
     "nullable": [
       false,
@@ -28,5 +30,5 @@
       null
     ]
   },
-  "hash": "bafd52be6bfe0e12136de15425a7e05edbac0ef0b7677242e9348f739b098278"
+  "hash": "7d3c0d01d23694893860f50d71b96786bcc109a18daf1224d37a594c2d12b600"
 }

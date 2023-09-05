@@ -548,8 +548,8 @@ dependencies = [
 
 [[package]]
 name = "elytra-ping"
-version = "2.0.0-rc.2"
-source = "git+https://github.com/craftserverbot/elytra-ping.git?tag=v2.0.0-rc.2#6a04fa01fb034d9177e5c9de663b049dc21b6323"
+version = "2.0.0-rc.4"
+source = "git+https://github.com/craftserverbot/elytra-ping.git?tag=v2.0.0-rc.4#777d6e29d631088b423e2c7a48c8f5323ea08e3a"
 dependencies = [
  "bytes",
  "chrono",

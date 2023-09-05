@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into edit_feeds (ip, port, channel_id, message_id, guild_id, is_bedrock) values ($1, $2, $3, $4, $5, $6);",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3d47597777b94daba8fc212bd3c93f6add63dd9f9ac9f08c46b28f8affe8e2b9"
+}

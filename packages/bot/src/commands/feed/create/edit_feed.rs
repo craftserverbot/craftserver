@@ -60,6 +60,12 @@ impl Subcommand for FeedCreateEditFeedCommand {
                     .channel_types(&[ChannelType::Text])
                     .required(true)
             })
+            .create_sub_option(|option| {
+                option
+                    .name("bedrock")
+                    .description("Is this a Bedrock Edition server?")
+                    .kind(CommandOptionType::Boolean)
+            })
     }
 
     async fn run<'a>(
@@ -70,6 +76,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
     ) -> Option<CommandResponse<'a>> {
         let address_string = options.get_str("address").unwrap();
         let channel_id = options.get_snowflake("channel").unwrap();
+        let bedrock = options.get_bool("bedrock").unwrap_or(false);
 
         let server_id: i64 = interaction
             .guild_id
@@ -80,23 +87,24 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let channel_id_number = channel_id.to_i64();
         let channel_id = ChannelId::from(channel_id);
 
-        let (address, port) = parse_address(address_string);
-        let embed = FeedEmbed::new_from_address((address.clone(), port)).await;
+        let address = parse_address(address_string, bedrock);
+        let embed = FeedEmbed::new_from_address(address.clone(), bedrock).await;
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
             return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
         };
 
-        let port: i32 = port.into();
+        let port: i32 = address.1.into();
         let message_id: i64 = message.id.0.to_i64();
 
         query!(
-            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id) \
-            values ($1, $2, $3, $4, $5);",
-            address,
+            "insert into edit_feeds (ip, port, channel_id, message_id, guild_id, is_bedrock) \
+            values ($1, $2, $3, $4, $5, $6);",
+            address.0,
             port,
             channel_id_number,
             message_id,
-            server_id
+            server_id,
+            bedrock,
         )
         .execute(&self.bot.db_pool)
         .await

@@ -8,7 +8,7 @@ async-trait = "0.1"
 base64 = "0.21"
 dotenvy = "0.15"
 lazy_static = "1.4"
-elytra-ping = { git = "https://github.com/craftserverbot/elytra-ping.git", tag = "v2.0.0-rc.2" }
+elytra-ping = { git = "https://github.com/craftserverbot/elytra-ping.git", tag = "v2.0.0-rc.4" }
 regex = "1.7"
 serenity = { version = "0.11", default-features = false, features = [
     "builder",

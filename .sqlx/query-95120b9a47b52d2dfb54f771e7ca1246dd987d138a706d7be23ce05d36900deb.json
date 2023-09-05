@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select * from edit_feeds where ip = $1 and port = $2;",
+  "query": "select * from edit_feeds where ip = $1 and port = $2 and is_bedrock = $3;",
   "describe": {
     "columns": [
       {
@@ -37,12 +37,18 @@
         "ordinal": 6,
         "name": "id",
         "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_bedrock",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
       "Left": [
         "Text",
-        "Int4"
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
@@ -52,8 +58,9 @@
       false,
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "64f446f2a42cc9db50a7326897fa419f9e60e6175400bc15fb7c21b96cae80c2"
+  "hash": "95120b9a47b52d2dfb54f771e7ca1246dd987d138a706d7be23ce05d36900deb"
 }

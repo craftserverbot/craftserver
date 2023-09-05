@@ -57,6 +57,12 @@ impl Subcommand for FeedCreateStandardFeedCommand {
                     .channel_types(&[ChannelType::Text])
                     .required(true)
             })
+            .create_sub_option(|option| {
+                option
+                    .name("bedrock")
+                    .description("Is this a Bedrock Edition server?")
+                    .kind(CommandOptionType::Boolean)
+            })
     }
 
     async fn run<'a>(
@@ -67,6 +73,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
     ) -> Option<CommandResponse<'a>> {
         let address_string = options.get_str("address").unwrap();
         let channel_id = options.get_snowflake_i64("channel").unwrap();
+        let bedrock = options.get_bool("bedrock").unwrap_or(false);
 
         let server_id: i64 = interaction
             .guild_id
@@ -74,16 +81,17 @@ impl Subcommand for FeedCreateStandardFeedCommand {
             .0
             .to_i64();
 
-        let (address, port) = parse_address(address_string);
+        let (address, port) = parse_address(address_string, bedrock);
 
         let port: i32 = port.into();
 
         query!(
-            "insert into standard_feeds (ip, port, channel_id, guild_id) values ($1, $2, $3, $4);",
+            "insert into standard_feeds (ip, port, channel_id, guild_id, is_bedrock) values ($1, $2, $3, $4, $5);",
             address,
             port,
             channel_id,
-            server_id
+            server_id,
+            bedrock,
         )
         .execute(&self.bot.db_pool)
         .await

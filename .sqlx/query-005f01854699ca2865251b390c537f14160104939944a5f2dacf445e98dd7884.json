@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ip as \"ip!\", port as \"port!\", COUNT(*) AS popularity FROM (SELECT ip, port FROM standard_feeds WHERE is_bedrock = $1 UNION ALL SELECT ip, port FROM edit_feeds WHERE is_bedrock = $1 UNION ALL SELECT ip, port FROM sidebar_feeds WHERE is_bedrock = $1 ) AS combined_tables GROUP BY ip, port ORDER BY popularity DESC;",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ip!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "port!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "popularity",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "005f01854699ca2865251b390c537f14160104939944a5f2dacf445e98dd7884"
+}

@@ -38,6 +38,7 @@ pub struct SidebarFeed {
     pub guild_id: i64,
     pub component: SidebarFeedComponent,
     pub last_data_hash: Option<String>,
+    pub is_bedrock: bool,
 }
 
 #[async_trait]
@@ -48,7 +49,7 @@ impl IdModel for SidebarFeed {
         // sqlx can't handle enums at compile time so we have to manually cast it 🫡
         query_as!(
             Self,
-            "select id, ip, port, channel_id, guild_id, last_data_hash, \
+            "select id, ip, port, channel_id, guild_id, last_data_hash, is_bedrock, \
             component as \"component: SidebarFeedComponent\" from sidebar_feeds where id = $1;",
             id
         )
@@ -61,7 +62,7 @@ impl GuildItemModel for SidebarFeed {
     async fn all_in_guild(guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<Vec<Self>> {
         query_as!(
             Self,
-            "select id, ip, port, channel_id, guild_id, last_data_hash, \
+            "select id, ip, port, channel_id, guild_id, last_data_hash, is_bedrock, \
             component as \"component: SidebarFeedComponent\" from sidebar_feeds where guild_id = $1;",
             guild_id
         )
@@ -89,20 +90,24 @@ impl GuildItemModel for SidebarFeed {
 
 impl AddressPortModel for SidebarFeed {
     fn all_addresses_and_ports(
+        bedrock: bool,
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
         query!(
             "SELECT ip, port, COUNT(*) AS popularity \
             FROM sidebar_feeds \
+            WHERE is_bedrock = $1 \
             GROUP BY ip, port \
             ORDER BY popularity DESC;
-        "
+        ",
+            bedrock
         )
         .fetch(db_pool)
         .map_ok(|row| (row.ip, row.port.to_u16()))
         .boxed()
     }
     fn all_with_address(
+        bedrock: bool,
         address: (String, u16),
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<Self>>
@@ -111,10 +116,11 @@ impl AddressPortModel for SidebarFeed {
     {
         query_as!(
             Self,
-            "select id, ip, port, channel_id, guild_id, last_data_hash, \
-            component as \"component: SidebarFeedComponent\"  from sidebar_feeds where ip = $1 and port = $2;",
+            "select id, ip, port, channel_id, guild_id, last_data_hash, is_bedrock, \
+            component as \"component: SidebarFeedComponent\"  from sidebar_feeds where ip = $1 and port = $2 and is_bedrock = $3;",
             address.0,
-            address.1.to_i32()
+            address.1.to_i32(),
+            bedrock,
         )
         .fetch(db_pool)
     }
@@ -152,5 +158,9 @@ impl FeedInfo for SidebarFeed {
 
     fn table_name(&self) -> &'static str {
         "sidebar_feeds"
+    }
+
+    fn is_bedrock(&self) -> bool {
+        self.is_bedrock
     }
 }

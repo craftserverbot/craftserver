@@ -54,6 +54,12 @@ impl CommandInfo for ViewCommand {
                     .kind(CommandOptionType::String)
                     .required(true)
             })
+            .create_option(|option| {
+                option
+                    .name("bedrock")
+                    .description("Is this a Bedrock Edition server?")
+                    .kind(CommandOptionType::Boolean)
+            })
     }
 
     async fn run<'a>(
@@ -62,7 +68,8 @@ impl CommandInfo for ViewCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let address_string = options.get_string("address").unwrap();
+        let address = options.get_string("address").unwrap();
+        let bedrock = options.get_bool("bedrock").unwrap_or(false);
 
         #[derive(PartialEq, Eq)]
         enum ResponseState {
@@ -78,15 +85,12 @@ impl CommandInfo for ViewCommand {
             let interaction = interaction.clone();
             let response_state = response_state.clone();
             tokio::spawn(async move {
-                let server = parse_address(&address_string);
-                let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
+                let embed = FeedEmbed::new_from_address_str(&address, bedrock).await;
 
                 let mut response_state = response_state.lock().await;
                 let should_follow_up = *response_state == ResponseState::Deferred;
                 *response_state = ResponseState::Responded;
                 drop(response_state);
-
-                let embed = FeedEmbed::new(server, ping);
 
                 if should_follow_up {
                     embed

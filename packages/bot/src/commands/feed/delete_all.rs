@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::utils::{
-    feeds::embed::parse_address, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
+    feeds::embed::split_address, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
 };
 use async_trait::async_trait;
 use craftserver_utils::AsI64;
@@ -109,14 +109,10 @@ impl Subcommand for FeedDeleteAllCommand {
             .expect("id too big to store");
 
         let address_info = address_string.map(|address_string| {
-            let (address, port) = parse_address(&address_string);
-            let port: i32 = port.into();
-            (address, port)
+            split_address(&address_string)
+                .map(|(host, port)| (host, Some(i32::from(port))))
+                .unwrap_or((address_string, None))
         });
-
-        let address_info = address_info
-            .as_ref()
-            .map(|(address, port)| (address.as_str(), *port));
 
         let mut num_affected = 0;
 
@@ -130,7 +126,7 @@ impl Subcommand for FeedDeleteAllCommand {
                 "standard_feeds",
                 server_id,
                 channel_id,
-                address_info,
+                &address_info,
             )
             .await;
         }
@@ -145,7 +141,7 @@ impl Subcommand for FeedDeleteAllCommand {
                 "edit_feeds",
                 server_id,
                 channel_id,
-                address_info,
+                &address_info,
             )
             .await;
         }
@@ -160,7 +156,7 @@ impl Subcommand for FeedDeleteAllCommand {
                 "sidebar_feeds",
                 server_id,
                 None,
-                address_info,
+                &address_info,
             )
             .await;
         }
@@ -183,7 +179,7 @@ async fn delete_all_feeds(
     escaped_table_name: &str,
     server_id: i64,
     channel_id: Option<i64>,
-    address: Option<(&str, i32)>,
+    address: &Option<(String, Option<i32>)>,
 ) -> u64 {
     let mut query_builder = QueryBuilder::new("delete from ");
     query_builder.push(escaped_table_name);

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into sidebar_feeds (ip, port, channel_id, guild_id, component) values ($1, $2, $3, $4, $5);",
+  "query": "insert into sidebar_feeds (ip, port, channel_id, guild_id, component, is_bedrock) values ($1, $2, $3, $4, $5, $6);",
   "describe": {
     "columns": [],
     "parameters": {
@@ -21,10 +21,11 @@
               ]
             }
           }
-        }
+        },
+        "Bool"
       ]
     },
     "nullable": []
   },
-  "hash": "211e42684b58c8d050e0ade5b0eee199efdf693ba1d6d4eb764b3f375e97ce5d"
+  "hash": "540b0a6615436a15b7d640da092d86d0cbebe896377a58948693953e34dbb221"
 }

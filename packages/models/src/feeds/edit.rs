@@ -17,6 +17,7 @@ pub struct EditFeed {
     pub guild_id: i64,
     pub message_id: Option<i64>,
     pub webhook_id: Option<i64>,
+    pub is_bedrock: bool,
 }
 
 #[async_trait]
@@ -62,20 +63,24 @@ impl GuildItemModel for EditFeed {
 
 impl AddressPortModel for EditFeed {
     fn all_addresses_and_ports(
+        bedrock: bool,
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
         query!(
             "SELECT ip, port, COUNT(*) AS popularity \
             FROM edit_feeds \
+            WHERE is_bedrock = $1 \
             GROUP BY ip, port \
             ORDER BY popularity DESC;
-        "
+        ",
+            bedrock
         )
         .fetch(db_pool)
         .map_ok(|row| (row.ip, row.port.to_u16()))
         .boxed()
     }
     fn all_with_address(
+        bedrock: bool,
         address: (String, u16),
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<Self>>
@@ -84,9 +89,10 @@ impl AddressPortModel for EditFeed {
     {
         query_as!(
             Self,
-            "select * from edit_feeds where ip = $1 and port = $2;",
+            "select * from edit_feeds where ip = $1 and port = $2 and is_bedrock = $3;",
             address.0,
-            address.1.to_i32()
+            address.1.to_i32(),
+            bedrock
         )
         .fetch(db_pool)
     }
@@ -124,5 +130,9 @@ impl FeedInfo for EditFeed {
 
     fn table_name(&self) -> &'static str {
         "edit_feeds"
+    }
+
+    fn is_bedrock(&self) -> bool {
+        self.is_bedrock
     }
 }

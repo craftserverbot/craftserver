@@ -9,10 +9,7 @@ use crate::utils::{
     create_command_string, get_version_string, map_named, INTERNAL_ERROR,
 };
 use chrono::{DateTime, Utc};
-use commands::{
-    botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand,
-    view_bedrock::ViewBedrockCommand, CommandInfo,
-};
+use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
 use craftserver_models::guild::Guild as GuildModel;
 use craftserver_utils::AsI64;
 use futures::FutureExt;
@@ -62,7 +59,6 @@ impl Handler {
     fn get_commands(bot: Arc<Bot>) -> Commands {
         let services: Vec<Box<dyn CommandInfo>> = vec![
             Box::new(ViewCommand::new(bot.clone())),
-            Box::new(ViewBedrockCommand::new(bot.clone())),
             Box::new(FeedCommand::new(bot.clone())),
             Box::new(BotInfoCommand::new(bot)),
         ];

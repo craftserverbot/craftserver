@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, ip, port, channel_id, guild_id, last_data_hash, component as \"component: SidebarFeedComponent\" from sidebar_feeds where id = $1;",
+  "query": "select id, ip, port, channel_id, guild_id, last_data_hash, is_bedrock, component as \"component: SidebarFeedComponent\" from sidebar_feeds where id = $1;",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,11 @@
       },
       {
         "ordinal": 6,
+        "name": "is_bedrock",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
         "name": "component: SidebarFeedComponent",
         "type_info": {
           "Custom": {
@@ -63,8 +68,9 @@
       false,
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "cfbe1426d55fd2ea16deb99070796f8e1d83347007f1742a64e985d17f4c30c7"
+  "hash": "8d268e58781c0881c7a32871a7afe08bfb574b32d08cb2c2c47df684d7d13fcb"
 }

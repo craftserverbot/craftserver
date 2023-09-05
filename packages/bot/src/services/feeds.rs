@@ -44,12 +44,13 @@ impl FeedsService {
 
     async fn dispatch_feeds_at_address(
         address: (String, u16),
+        bedrock: bool,
         http: Arc<Http>,
         db_pool: &PgPool,
     ) -> sqlx::Result<()> {
-        let embed = Arc::new(FeedEmbed::new_from_address(address.clone()).await);
-        let mut standard_feeds = Feed::all_with_address(address, db_pool);
-        while let Some(feed) = standard_feeds.try_next().await? {
+        let embed = Arc::new(FeedEmbed::new_from_address(address.clone(), bedrock).await);
+        let mut feeds = Feed::all_with_address(bedrock, address, db_pool);
+        while let Some(feed) = feeds.try_next().await? {
             let embed = embed.clone();
             let http = http.clone();
             let db_pool = db_pool.clone();
@@ -69,11 +70,21 @@ impl FeedsService {
         Ok(())
     }
 
-    async fn dispatch_all_feeds(http: Arc<Http>, db_pool: &PgPool) -> sqlx::Result<()> {
-        let mut all_adresses = Feed::all_addresses_and_ports(db_pool);
+    async fn dispatch_feeds_of_type(
+        bedrock: bool,
+        http: Arc<Http>,
+        db_pool: &PgPool,
+    ) -> sqlx::Result<()> {
+        let mut all_adresses = Feed::all_addresses_and_ports(bedrock, db_pool);
         while let Some(address) = all_adresses.try_next().await? {
-            Self::dispatch_feeds_at_address(address, http.clone(), db_pool).await?;
+            Self::dispatch_feeds_at_address(address, bedrock, http.clone(), db_pool).await?;
         }
+        Ok(())
+    }
+
+    async fn dispatch_all_feeds(http: Arc<Http>, db_pool: &PgPool) -> sqlx::Result<()> {
+        Self::dispatch_feeds_of_type(true, http.clone(), db_pool).await?;
+        Self::dispatch_feeds_of_type(false, http.clone(), db_pool).await?;
         Ok(())
     }
 }

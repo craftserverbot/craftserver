@@ -37,6 +37,11 @@
         "ordinal": 6,
         "name": "id",
         "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_bedrock",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -51,6 +56,7 @@
       false,
       true,
       true,
+      false,
       false
     ]
   },

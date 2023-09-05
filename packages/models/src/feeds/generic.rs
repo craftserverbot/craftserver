@@ -124,34 +124,37 @@ impl GuildItemModel for Feed {
 
 impl AddressPortModel for Feed {
     fn all_addresses_and_ports(
+        bedrock: bool,
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<(String, u16)>> {
         query!(
             "SELECT ip as \"ip!\", port as \"port!\", COUNT(*) AS popularity \
             FROM (\
-              SELECT ip, port FROM standard_feeds \
+              SELECT ip, port FROM standard_feeds WHERE is_bedrock = $1 \
               UNION ALL \
-              SELECT ip, port FROM edit_feeds \
+              SELECT ip, port FROM edit_feeds WHERE is_bedrock = $1 \
               UNION ALL \
-              SELECT ip, port FROM sidebar_feeds \
+              SELECT ip, port FROM sidebar_feeds WHERE is_bedrock = $1 \
             ) AS combined_tables \
             GROUP BY ip, port \
-            ORDER BY popularity DESC;"
+            ORDER BY popularity DESC;",
+            bedrock
         )
         .fetch(db_pool)
         .map_ok(|row| (row.ip, row.port.to_u16()))
         .boxed()
     }
     fn all_with_address(
+        bedrock: bool,
         address: (String, u16),
         db_pool: &Self::DbPool,
     ) -> BoxStream<'_, sqlx::Result<Self>>
     where
         Self: Sized,
     {
-        let standard_feeds = StandardFeed::all_with_address(address.clone(), db_pool);
-        let edit_feeds = EditFeed::all_with_address(address.clone(), db_pool);
-        let sidebar_feeds = SidebarFeed::all_with_address(address, db_pool);
+        let standard_feeds = StandardFeed::all_with_address(bedrock, address.clone(), db_pool);
+        let edit_feeds = EditFeed::all_with_address(bedrock, address.clone(), db_pool);
+        let sidebar_feeds = SidebarFeed::all_with_address(bedrock, address, db_pool);
 
         standard_feeds
             .map_ok(Self::Standard)
@@ -242,6 +245,14 @@ impl FeedInfo for Feed {
             Self::Standard(feed) => feed.table_name(),
             Self::Edit(feed) => feed.table_name(),
             Self::Sidebar(feed) => feed.table_name(),
+        }
+    }
+
+    fn is_bedrock(&self) -> bool {
+        match self {
+            Self::Standard(feed) => feed.is_bedrock(),
+            Self::Edit(feed) => feed.is_bedrock(),
+            Self::Sidebar(feed) => feed.is_bedrock(),
         }
     }
 }

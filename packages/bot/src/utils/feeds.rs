@@ -36,6 +36,10 @@ pub mod hash;
 pub mod sidebar;
 
 pub const PING_TIMEOUT: Duration = Duration::from_secs(5);
+pub const BEDROCK_RETRY_TIMEOUT: Duration = Duration::from_secs(1);
+pub const BEDROCK_RETRIES: u64 = 3;
+pub const JAVA_PORT: u16 = 25565;
+pub const BEDROCK_PORT: u16 = 19132;
 
 #[async_trait]
 pub trait RunnableFeed: FeedInfo {

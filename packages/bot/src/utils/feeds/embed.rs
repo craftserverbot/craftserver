@@ -40,7 +40,7 @@ use serenity::{
 use server_mappings::get_pretty_name;
 use unindent::unindent;
 
-use super::PING_TIMEOUT;
+use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PING_TIMEOUT};
 use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 
 #[derive(Debug, Clone)]
@@ -79,6 +79,7 @@ pub struct FeedEmbed {
     pub variant: FeedEmbedVariant,
     pub address: (String, u16),
     pub attachment: Option<AttachmentType<'static>>,
+    pub bedrock: bool,
 }
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
@@ -102,6 +103,7 @@ impl FeedEmbed {
                 _ => None,
             },
             variant,
+            bedrock: false,
         }
     }
 
@@ -117,6 +119,7 @@ impl FeedEmbed {
                 Err(BedrockPingError::ServerInfoParse { .. }) => FeedEmbedVariant::ParseErr(None),
                 Err(_) => FeedEmbedVariant::Err,
             },
+            bedrock: true,
         }
     }
 
@@ -124,9 +127,15 @@ impl FeedEmbed {
         |embed| {
             embed.timestamp(Timestamp::now());
 
+            let default_address = if self.bedrock {
+                BEDROCK_PORT
+            } else {
+                JAVA_PORT
+            };
+
             let address_string = {
                 let mut ip = self.address.0.clone();
-                if self.address.1 != 25565 {
+                if self.address.1 != default_address {
                     write!(ip, ":{}", self.address.1).unwrap();
                 }
                 ip
@@ -249,19 +258,26 @@ impl FeedEmbed {
     }
 
     /// Ping the provided server info, then create an embed with its information
-    pub async fn new_from_address(server: (String, u16)) -> Self {
-        let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
-        Self::new(server, ping)
+    pub async fn new_from_address(server: (String, u16), bedrock: bool) -> Self {
+        if bedrock {
+            let ping =
+                elytra_ping::bedrock::ping(server.clone(), BEDROCK_RETRY_TIMEOUT, BEDROCK_RETRIES)
+                    .await;
+            Self::new_bedrock(server, ping)
+        } else {
+            let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
+            Self::new(server, ping)
+        }
     }
 
     /// Parse and ping the provided server info, then create an embed with its information
-    pub async fn new_from_address_str(server: &str) -> Self {
-        Self::new_from_address(parse_address(server)).await
+    pub async fn new_from_address_str(server: &str, bedrock: bool) -> Self {
+        Self::new_from_address(parse_address(server, bedrock), bedrock).await
     }
 
     /// Ping the provided feed, then create an embed with its information
     pub async fn new_from_feed(feed: &impl FeedInfo) -> Self {
-        Self::new_from_address(feed.address()).await
+        Self::new_from_address(feed.address(), feed.is_bedrock()).await
     }
 
     /// Respond to an interaction with this embed
@@ -482,17 +498,20 @@ fn format_server_description(description: &ServerDescription) -> String {
     format_legacy_text(text)
 }
 
-fn split_address(full_address: &str) -> Option<(String, u16)> {
+pub fn split_address(full_address: &str) -> Option<(String, u16)> {
     let mut address_parts = full_address.rsplit(':');
     let port = address_parts.next()?.parse().ok()?;
     let address = address_parts.rev().collect::<String>();
     Some((address, port))
 }
 
-pub fn parse_address(address_string: &str) -> (String, u16) {
+pub fn parse_address(address_string: &str, bedrock: bool) -> (String, u16) {
     match split_address(address_string) {
         Some(value) => value,
-        None => (address_string.to_string(), 25565),
+        None => (
+            address_string.to_string(),
+            if bedrock { BEDROCK_PORT } else { JAVA_PORT },
+        ),
     }
 }
 

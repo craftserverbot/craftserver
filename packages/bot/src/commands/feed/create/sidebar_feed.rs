@@ -75,6 +75,12 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
             })
             .create_sub_option(|option| {
                 option
+                    .name("bedrock")
+                    .description("Is this a Bedrock Edition server?")
+                    .kind(CommandOptionType::Boolean)
+            })
+            .create_sub_option(|option| {
+                option
                     .name("category")
                     .description("The channel category to place the status feed in")
                     .kind(CommandOptionType::Channel)
@@ -96,6 +102,7 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
         else {
             return Some(INVALID_AUTOCOMPLETION.into());
         };
+        let bedrock = options.get_bool("bedrock").unwrap_or(false);
         let category_id = options.get_snowflake("category");
 
         let server_id = interaction.guild_id.expect("must be run in a server");
@@ -110,9 +117,9 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
             return Some(":x: You can only have up to 5 sidebar feeds per server.".into());
         }
 
-        let parsed_address = parse_address(&address_string);
+        let parsed_address = parse_address(&address_string, bedrock);
 
-        let embed = FeedEmbed::new_from_address_str(&address_string).await;
+        let embed = FeedEmbed::new_from_address(parsed_address.clone(), bedrock).await;
         let channel_name = component.display(&embed);
 
         let interaction = interaction.clone();
@@ -142,13 +149,14 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
 
             let port: i32 = parsed_address.1.into();
             query!(
-                "insert into sidebar_feeds (ip, port, channel_id, guild_id, component) \
-                values ($1, $2, $3, $4, $5);",
+                "insert into sidebar_feeds (ip, port, channel_id, guild_id, component, is_bedrock) \
+                values ($1, $2, $3, $4, $5, $6);",
                 parsed_address.0,
                 port,
                 channel.id.0.to_i64(),
                 server_id.0.to_i64(),
                 component as SidebarFeedComponent,
+                bedrock,
             )
             .execute(&bot.db_pool)
             .await
