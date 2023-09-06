@@ -42,8 +42,8 @@ impl Feed {
         db_pool: &PgPool,
     ) -> sqlx::Result<Vec<Self>> {
         let (standard_feeds, edit_feeds) = tokio::try_join!(
-            async move { StandardFeed::all_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_in_guild(guild_id, db_pool).await }
+            StandardFeed::all_in_guild(guild_id, db_pool),
+            EditFeed::all_in_guild(guild_id, db_pool),
         )?;
 
         Ok(combine_feed_vecs!(
@@ -61,9 +61,9 @@ impl IdModel for Feed {
     async fn get(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<Self> {
         // possible optimization hotspot
         let (standard_feed, edit_feed, sidebar_feed) = tokio::join!(
-            async move { StandardFeed::get(id, db_pool).await },
-            async move { EditFeed::get(id, db_pool).await },
-            async move { SidebarFeed::get(id, db_pool).await },
+            StandardFeed::get(id, db_pool),
+            EditFeed::get(id, db_pool),
+            SidebarFeed::get(id, db_pool),
         );
 
         if let Ok(standard_feed) = standard_feed {
@@ -76,6 +76,28 @@ impl IdModel for Feed {
             Err(sqlx::Error::RowNotFound)
         }
     }
+
+    async fn delete_id(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<()> {
+        let (standard_feed, edit_feed, sidebar_feed) = tokio::join!(
+            StandardFeed::delete_id(id, db_pool),
+            EditFeed::delete_id(id, db_pool),
+            SidebarFeed::delete_id(id, db_pool),
+        );
+
+        if standard_feed.is_ok() || edit_feed.is_ok() || sidebar_feed.is_ok() {
+            Ok(())
+        } else {
+            Err(sqlx::Error::RowNotFound)
+        }
+    }
+
+    async fn delete(&self, db_pool: &Self::DbPool) -> sqlx::Result<()> {
+        match self {
+            Self::Standard(feed) => feed.delete(db_pool).await,
+            Self::Edit(feed) => feed.delete(db_pool).await,
+            Self::Sidebar(feed) => feed.delete(db_pool).await,
+        }
+    }
 }
 
 #[async_trait]
@@ -83,9 +105,9 @@ impl GuildItemModel for Feed {
     /// Fetches all feeds from a guild, regardless of type.
     async fn all_in_guild(guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<Vec<Self>> {
         let (standard_feeds, edit_feeds, sidebar_feeds) = tokio::try_join!(
-            async move { StandardFeed::all_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_in_guild(guild_id, db_pool).await },
-            async move { SidebarFeed::all_in_guild(guild_id, db_pool).await }
+            StandardFeed::all_in_guild(guild_id, db_pool),
+            EditFeed::all_in_guild(guild_id, db_pool),
+            SidebarFeed::all_in_guild(guild_id, db_pool),
         )?;
 
         Ok(combine_feed_vecs!(
@@ -97,9 +119,9 @@ impl GuildItemModel for Feed {
 
     async fn all_ids_in_guild(guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<Vec<i32>> {
         let (mut standard_feeds, mut edit_feeds, mut sidebar_feeds) = tokio::try_join!(
-            async move { StandardFeed::all_ids_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_ids_in_guild(guild_id, db_pool).await },
-            async move { SidebarFeed::all_ids_in_guild(guild_id, db_pool).await }
+            StandardFeed::all_ids_in_guild(guild_id, db_pool),
+            EditFeed::all_ids_in_guild(guild_id, db_pool),
+            SidebarFeed::all_ids_in_guild(guild_id, db_pool),
         )?;
 
         standard_feeds.append(&mut edit_feeds);
@@ -110,9 +132,9 @@ impl GuildItemModel for Feed {
 
     async fn all_guilds(db_pool: &Self::DbPool) -> sqlx::Result<HashSet<i64>> {
         let (mut standard_guilds, edit_guilds, sidebar_guilds) = tokio::try_join!(
-            async move { StandardFeed::all_guilds(db_pool).await },
-            async move { EditFeed::all_guilds(db_pool).await },
-            async move { SidebarFeed::all_guilds(db_pool).await }
+            StandardFeed::all_guilds(db_pool),
+            EditFeed::all_guilds(db_pool),
+            SidebarFeed::all_guilds(db_pool),
         )?;
 
         standard_guilds.extend(edit_guilds);
@@ -286,9 +308,9 @@ impl FeedReference {
 
     pub async fn all_in_guild(guild_id: i64, db_pool: &PgPool) -> sqlx::Result<Vec<Self>> {
         let (standard_feeds, edit_feeds, sidebar_feeds) = tokio::try_join!(
-            async move { StandardFeed::all_ids_in_guild(guild_id, db_pool).await },
-            async move { EditFeed::all_ids_in_guild(guild_id, db_pool).await },
-            async move { SidebarFeed::all_ids_in_guild(guild_id, db_pool).await }
+            StandardFeed::all_ids_in_guild(guild_id, db_pool),
+            EditFeed::all_ids_in_guild(guild_id, db_pool),
+            SidebarFeed::all_ids_in_guild(guild_id, db_pool),
         )?;
 
         let mut feeds =

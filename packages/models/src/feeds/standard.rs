@@ -30,6 +30,17 @@ impl IdModel for StandardFeed {
             .fetch_one(db_pool)
             .await
     }
+
+    async fn delete_id(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<()> {
+        query!("delete from standard_feeds where id = $1;", id)
+            .execute(db_pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn delete(&self, db_pool: &Self::DbPool) -> sqlx::Result<()> {
+        Self::delete_id(self.id, db_pool).await
+    }
 }
 
 #[async_trait]

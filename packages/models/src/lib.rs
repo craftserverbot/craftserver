@@ -29,4 +29,10 @@ pub trait IdModel {
     async fn get(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<Self>
     where
         Self: Sized;
+    /// Delete an item by its id.
+    async fn delete_id(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<()>
+    where
+        Self: Sized;
+    /// Delete an item.
+    async fn delete(&self, db_pool: &Self::DbPool) -> sqlx::Result<()>;
 }

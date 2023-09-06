@@ -15,7 +15,10 @@ use crate::utils::{
 };
 use craftserver_models::feeds::{generic::Feed, AddressPortModel};
 use futures::TryStreamExt;
-use serenity::{http::Http, prelude::Context};
+use serenity::{
+    http::{Http, StatusCode},
+    prelude::Context,
+};
 use snafu::{Backtrace, Snafu};
 use sqlx::PgPool;
 use tokio::time::sleep_until;
@@ -59,6 +62,9 @@ impl FeedsService {
             if let Err(join_err) = tokio::spawn(async move {
                 if let Err(err) = feed.update(&embed, &http, &db_pool, false).await {
                     eprintln!("error: failed to update feed: {:#?}", err);
+                    if let serenity::Error::Http(http) = err {
+                        if http.status_code() == Some(StatusCode::NOT_FOUND) {}
+                    }
                 }
             })
             .await
