@@ -45,16 +45,10 @@ pub type Commands = HashMap<&'static str, Box<dyn CommandInfo + 'static>>;
 pub type AllServices = HashMap<&'static str, Box<Arc<RwLock<dyn Service + 'static>>>>;
 
 pub struct Bot {
-    pub services: RwLock<Services>,
+    services: Mutex<Vec<Box<dyn Service>>>,
     pub db_pool: Pool<Postgres>,
     pub commands: RwLock<Commands>,
     pub start_time: DateTime<Utc>,
-}
-
-pub struct Services {
-    pub all: AllServices,
-    pub status_feed: Arc<RwLock<FeedsService>>,
-    pub server_list: Arc<RwLock<ServerListService>>,
 }
 
 struct Handler {
@@ -63,41 +57,20 @@ struct Handler {
 
 impl Handler {
     fn get_commands(bot: Arc<Bot>) -> Commands {
-        let services: Vec<Box<dyn CommandInfo>> = vec![
+        map_named(vec![
             Box::new(ViewCommand::new(bot.clone())),
             Box::new(FeedCommand::new(bot.clone())),
             Box::new(BotInfoCommand::new(bot)),
-        ];
-
-        map_named(services)
-    }
-
-    fn create_all_services(services: &mut Services) {
-        let all_services: Vec<Box<Arc<RwLock<dyn Service>>>> = vec![
-            Box::new(services.status_feed.clone()),
-            Box::new(services.server_list.clone()),
-        ];
-        let all_services = map_named(all_services);
-        services.all = all_services;
+        ])
     }
 
     pub async fn new(db_pool: Pool<Postgres>) -> Self {
-        let mut services = Services {
-            all: HashMap::new(),
-            status_feed: Arc::new(RwLock::new(FeedsService::new(db_pool.clone()))),
-            server_list: Arc::new(RwLock::new(ServerListService::default())),
-        };
-
-        let services = tokio::task::spawn_blocking(move || {
-            Self::create_all_services(&mut services);
-            services
-        })
-        .await
-        .unwrap();
-
         let bot = Arc::new(Bot {
+            services: Mutex::new(vec![
+                Box::new(FeedsService::new(db_pool.clone())),
+                Box::<ServerListService>::default(),
+            ]),
             db_pool,
-            services: RwLock::new(services),
             commands: RwLock::new(HashMap::new()),
             start_time: Utc::now(),
         });
@@ -301,10 +274,9 @@ impl EventHandler for Handler {
 
         // start services
         {
-            let services = self.bot.services.read().await;
-
-            for (name, service) in services.all.iter() {
-                let mut service = service.write().await;
+            let mut services = self.bot.services.lock().await;
+            for service in services.iter_mut() {
+                let name = service.get_name();
                 match service.start(&ctx) {
                     Ok(_) => println!("started {name} service"),
                     Err(err) => eprintln!("failed to start {name} service: {err}"),
@@ -386,11 +358,9 @@ async fn main() {
                 .await
                 .expect("failed to listen for ctrl c");
             {
-                let services = bot.services.read().await;
-
-                for (name, service) in services.all.iter() {
-                    let mut service = service.write().await;
-
+                let mut services = bot.services.lock().await;
+                for service in services.iter_mut() {
+                    let name = service.get_name();
                     match service.stop() {
                         Ok(_) => println!("stopped {name} service"),
                         Err(err) => eprintln!("failed to stop {name} service: {err}"),
