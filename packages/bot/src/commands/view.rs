@@ -2,20 +2,16 @@ use std::{sync::Arc, time::Duration};
 
 use crate::utils::{
     CommandOptions, Named,
-    {
-        feeds::{
-            embed::{parse_address, FeedEmbed},
-            PING_TIMEOUT,
-        },
-        CommandOptionsExt,
-    },
+    {feeds::embed::FeedEmbed, CommandOptionsExt},
 };
 use async_trait::async_trait;
-use elytra_ping::ping_or_timeout;
+use dashmap::DashMap;
+use lazy_static::lazy_static;
 use serenity::{
-    builder::CreateApplicationCommand,
+    builder::{CreateApplicationCommand, CreateComponents},
     model::prelude::{
-        command::CommandOptionType, interaction::application_command::ApplicationCommandInteraction,
+        command::CommandOptionType, component::ButtonStyle,
+        interaction::application_command::ApplicationCommandInteraction,
     },
     prelude::Context,
 };
@@ -71,6 +67,8 @@ impl CommandInfo for ViewCommand {
         let address = options.get_string("address").unwrap();
         let bedrock = options.get_bool("bedrock").unwrap_or(false);
 
+        VIEW_COMMAND_CACHE.insert(interaction.id.0, address.clone());
+
         #[derive(PartialEq, Eq)]
         enum ResponseState {
             None,
@@ -94,12 +92,16 @@ impl CommandInfo for ViewCommand {
 
                 if should_follow_up {
                     embed
-                        .followup_interaction(&http, &interaction)
+                        .followup_interaction(&http, &interaction, |msg| {
+                            msg.set_components(create_components(bedrock));
+                        })
                         .await
                         .expect("failed to follow up view command");
                 } else {
                     embed
-                        .interaction(&http, &interaction)
+                        .interaction(&http, &interaction, |msg| {
+                            msg.set_components(create_components(bedrock));
+                        })
                         .await
                         .expect("failed to follow up view command");
                 }
@@ -118,4 +120,22 @@ impl CommandInfo for ViewCommand {
             }
         }
     }
+}
+
+pub fn create_components(bedrock: bool) -> CreateComponents {
+    let mut components = CreateComponents::default();
+    let new_state = if bedrock { "Java" } else { "Bedrock" };
+    components.create_action_row(|row| {
+        row.create_button(|btn| {
+            btn.label(format!("Switch to {new_state}"))
+                .style(ButtonStyle::Secondary)
+                .custom_id(new_state)
+                .emoji('↔')
+        })
+    });
+    components
+}
+
+lazy_static! {
+    pub static ref VIEW_COMMAND_CACHE: DashMap<u64, String> = DashMap::new();
 }

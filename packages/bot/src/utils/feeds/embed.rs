@@ -1,6 +1,6 @@
 use std::{
     borrow::Cow,
-    fmt::{Display, Write},
+    fmt::{Debug, Display, Write},
     hash::{Hash, Hasher},
     time::Duration,
 };
@@ -23,14 +23,18 @@ use phf::phf_map;
 use regex::{Captures, Regex};
 use serde_json::to_value;
 use serenity::{
-    builder::{CreateEmbed, CreateMessage, EditMessage},
-    http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, Http},
+    builder::{
+        CreateComponents, CreateEmbed, CreateInteractionResponse, CreateInteractionResponseData,
+        CreateInteractionResponseFollowup, CreateMessage, EditInteractionResponse, EditMessage,
+    },
+    http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, CacheHttp, Http},
     json::hashmap_to_json_map,
     model::{
         prelude::{
             interaction::{
                 application_command::ApplicationCommandInteraction, InteractionResponseType,
             },
+            message_component::MessageComponentInteraction,
             AttachmentType, ChannelId, Message,
         },
         Timestamp,
@@ -83,6 +87,7 @@ pub struct FeedEmbed {
 }
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
+pub const THUMBNAIL_URL: &str = "attachment://favicon.png";
 
 impl FeedEmbed {
     pub fn new(
@@ -211,7 +216,7 @@ impl FeedEmbed {
                     }
 
                     if self.attachment.is_some() {
-                        embed.thumbnail("attachment://favicon.png");
+                        embed.thumbnail(THUMBNAIL_URL);
                     }
 
                     if let Some(version) = &ping.version {
@@ -281,31 +286,35 @@ impl FeedEmbed {
     }
 
     /// Respond to an interaction with this embed
-    pub async fn interaction(
+    pub async fn interaction<'a>(
         &self,
         http: impl AsRef<Http>,
         interaction: &ApplicationCommandInteraction,
+        extra: impl for<'b> FnOnce(&'b mut CreateInteractionResponseData<'a>),
     ) -> serenity::Result<()> {
         interaction
             .create_interaction_response(http, |response| {
                 response
                     .kind(InteractionResponseType::ChannelMessageWithSource)
-                    .interaction_response_data(|message| {
+                    .interaction_response_data(move |message| {
                         if let Some(image) = &self.attachment {
                             message.add_file(image.clone());
                         }
 
-                        message.embed(self.create_embed())
+                        message.embed(self.create_embed());
+                        extra(message);
+                        message
                     })
             })
             .await
     }
 
     /// Followup to an interaction with this embed
-    pub async fn followup_interaction(
+    pub async fn followup_interaction<'a>(
         &self,
         http: impl AsRef<Http>,
         interaction: &ApplicationCommandInteraction,
+        extra: impl for<'b> FnOnce(&'b mut CreateInteractionResponseFollowup<'a>),
     ) -> serenity::Result<Message> {
         interaction
             .create_followup_message(http, |message| {
@@ -313,9 +322,43 @@ impl FeedEmbed {
                     message.add_file(image.clone());
                 }
 
-                message.embed(self.create_embed())
+                message.embed(self.create_embed());
+                extra(message);
+                message
             })
             .await
+    }
+
+    /// Followup to an interaction with this embed
+    pub async fn followup_component_interaction<'a>(
+        &self,
+        ctx: impl CacheHttp,
+        interaction: &MessageComponentInteraction,
+        extra: impl for<'b> FnOnce(&'b mut EditMessage),
+    ) -> serenity::Result<Message> {
+        let mut embed = CreateEmbed::default();
+        self.create_embed()(&mut embed);
+        let mut message = interaction
+            .edit_original_interaction_response(&ctx.http(), |message| {
+                message.add_embed(embed.clone())
+            })
+            .await?;
+
+        // cursed - have to send twice because we can't edit attachments in edit_original_interaction_response
+        message
+            .edit(ctx, |msg| {
+                msg.set_embed(embed);
+                if let Some(image) = &self.attachment {
+                    msg.attachment(image.clone());
+                } else {
+                    msg.remove_all_attachments();
+                }
+                extra(msg);
+                msg
+            })
+            .await?;
+
+        Ok(message)
     }
 
     /// Send a message in a channel with this embed
@@ -364,8 +407,8 @@ impl FeedEmbed {
     ) -> serenity::Result<Message> {
         channel_id
             .edit_message(http, message_id, |mut message| {
+                message.remove_all_attachments();
                 if let Some(image) = &self.attachment {
-                    message.0.remove("attachments");
                     message = message.attachment(image.clone());
                 }
                 message.embed(self.create_embed())
@@ -384,7 +427,7 @@ impl FeedEmbed {
 
         edit_webhook(http, webhook_id, &token, message_id, |mut message| {
             if let Some(image) = &self.attachment {
-                message.0.remove("attachments");
+                message.remove_all_attachments();
                 message = message.attachment(image.clone());
             }
             message.embed(self.create_embed())

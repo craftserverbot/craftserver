@@ -9,7 +9,12 @@ use crate::utils::{
     create_command_string, get_version_string, map_named, INTERNAL_ERROR,
 };
 use chrono::{DateTime, Utc};
-use commands::{botinfo::BotInfoCommand, feed::FeedCommand, view::ViewCommand, CommandInfo};
+use commands::{
+    botinfo::BotInfoCommand,
+    feed::FeedCommand,
+    view::{create_components, ViewCommand, VIEW_COMMAND_CACHE},
+    CommandInfo,
+};
 use craftserver_models::guild::Guild as GuildModel;
 use craftserver_utils::AsI64;
 use futures::FutureExt;
@@ -32,6 +37,7 @@ use serenity::{
 use services::{feeds::FeedsService, server_list::ServerListService, Service};
 use sqlx::{postgres::PgPoolOptions, Pool, Postgres};
 use tokio::sync::RwLock;
+use utils::feeds::embed::FeedEmbed;
 
 use crate::commands::CommandResponse;
 
@@ -237,6 +243,37 @@ impl EventHandler for Handler {
                     }
                 });
             }
+            Interaction::MessageComponent(interaction) => match &*interaction.data.custom_id {
+                "Java" | "Bedrock" => {
+                    let original = interaction.message.interaction.as_ref().unwrap();
+                    let is_correct_user = original.user.id == interaction.user.id;
+                    if !is_correct_user {
+                        interaction
+                                .create_interaction_response(&ctx.http, |response| {
+                                    response
+                                        .kind(InteractionResponseType::ChannelMessageWithSource)
+                                        .interaction_response_data(|message| {
+                                            message.content("The person who ran the command must perform this action.")
+                                        })
+                                })
+                                .await
+                                .expect("failed to respond to button press");
+                    }
+
+                    interaction.defer(&ctx.http).await.unwrap();
+                    let bedrock = interaction.data.custom_id == "Bedrock";
+                    let Some(address) = VIEW_COMMAND_CACHE.get(&original.id.0) else {
+                        return;
+                    };
+                    let feed = FeedEmbed::new_from_address_str(&address, bedrock).await;
+                    feed.followup_component_interaction(&ctx.http, &interaction, |msg| {
+                        msg.set_components(create_components(bedrock));
+                    })
+                    .await
+                    .unwrap();
+                }
+                _ => {}
+            },
             _ => {}
         }
     }
