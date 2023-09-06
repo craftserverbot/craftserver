@@ -14,7 +14,6 @@ use crate::utils::Named;
 use discordlist::DiscordlistClient;
 use serenity::prelude::Context;
 use snafu::{Backtrace, Snafu};
-use sqlx::PgPool;
 use tokio::time::sleep_until;
 use topgg::NewStats;
 
