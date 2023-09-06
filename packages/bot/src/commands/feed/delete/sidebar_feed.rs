@@ -1,11 +1,8 @@
 use std::sync::Arc;
 
-use crate::{
-    commands::feed,
-    utils::{
-        feeds::search_feeds, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
-        MISSING_FEED,
-    },
+use crate::utils::{
+    feeds::search_feeds, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
+    MISSING_FEED,
 };
 use async_trait::async_trait;
 use craftserver_models::{
@@ -16,7 +13,7 @@ use craftserver_models::{
     },
     GuildItemModel, IdModel,
 };
-use craftserver_utils::{AsI64, AsU64};
+use craftserver_utils::AsU64;
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{

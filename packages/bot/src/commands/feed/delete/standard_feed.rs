@@ -9,7 +9,6 @@ use craftserver_models::{
     feeds::{
         generic::{Feed, FeedReference},
         standard::StandardFeed,
-        FeedInfo,
     },
     GuildItemModel, IdModel,
 };
@@ -25,7 +24,6 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::query;
 
 use super::CommandResponse;
 use crate::{
