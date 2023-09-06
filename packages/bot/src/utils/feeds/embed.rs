@@ -24,8 +24,8 @@ use regex::{Captures, Regex};
 use serde_json::to_value;
 use serenity::{
     builder::{
-        CreateComponents, CreateEmbed, CreateInteractionResponse, CreateInteractionResponseData,
-        CreateInteractionResponseFollowup, CreateMessage, EditInteractionResponse, EditMessage,
+        CreateEmbed, CreateInteractionResponseData,
+        CreateInteractionResponseFollowup, CreateMessage, EditMessage,
     },
     http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, CacheHttp, Http},
     json::hashmap_to_json_map,

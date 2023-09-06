@@ -15,7 +15,7 @@ use craftserver_models::{
     },
     GuildItemModel,
 };
-use craftserver_utils::{AsI64, AsU16, AsU64};
+use craftserver_utils::{AsI64, AsU64};
 use dashmap::DashMap;
 use serde_json::json;
 use serenity::{

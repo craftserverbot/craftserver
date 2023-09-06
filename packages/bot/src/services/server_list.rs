@@ -9,14 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::utils::{
-    feeds::{embed::FeedEmbed, RunnableFeed},
-    Named,
-};
-use craftserver_models::feeds::{generic::Feed, AddressPortModel};
+use crate::utils::Named;
+
 use discordlist::DiscordlistClient;
-use futures::TryStreamExt;
-use serenity::{cache, http::Http, prelude::Context};
+use serenity::prelude::Context;
 use snafu::{Backtrace, Snafu};
 use sqlx::PgPool;
 use tokio::time::sleep_until;
@@ -31,19 +27,12 @@ struct MissingGuildError {
     backtrace: Backtrace,
 }
 
+#[derive(Debug, Default)]
 pub struct ServerListService {
-    db_pool: PgPool,
     shutdown_signal: Option<Arc<AtomicBool>>,
 }
 
 impl ServerListService {
-    pub fn new(db_pool: PgPool) -> Self {
-        Self {
-            db_pool,
-            shutdown_signal: None,
-        }
-    }
-
     async fn post_stats(dlist: &DiscordlistClient, topgg: &topgg::Client, guild_count: u64) {
         let dlist_result = dlist.set_guild_count(guild_count).await;
         let stats = NewStats::count_based(guild_count, None);

@@ -85,7 +85,7 @@ impl Handler {
         let mut services = Services {
             all: HashMap::new(),
             status_feed: Arc::new(RwLock::new(FeedsService::new(db_pool.clone()))),
-            server_list: Arc::new(RwLock::new(ServerListService::new(db_pool.clone()))),
+            server_list: Arc::new(RwLock::new(ServerListService::default())),
         };
 
         let services = tokio::task::spawn_blocking(move || {

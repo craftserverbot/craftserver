@@ -3,7 +3,7 @@ use std::hash::Hasher;
 use async_trait::async_trait;
 use craftserver_models::feeds::{sidebar::SidebarFeed, standard::StandardFeed, FeedInfo};
 use hashers::fx_hash::FxHasher64;
-use sqlx::{query, PgPool, QueryBuilder};
+use sqlx::{PgPool, QueryBuilder};
 
 #[async_trait]
 pub trait HashedFeed: FeedInfo {

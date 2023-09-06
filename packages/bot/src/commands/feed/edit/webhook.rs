@@ -12,9 +12,8 @@ use craftserver_models::{
         generic::{Feed, FeedReference},
         FeedInfo,
     },
-    GuildItemModel,
 };
-use craftserver_utils::{AsI64, AsU16, AsU64};
+use craftserver_utils::{AsI64, AsU64};
 use dashmap::DashMap;
 use serde_json::json;
 use serenity::{
