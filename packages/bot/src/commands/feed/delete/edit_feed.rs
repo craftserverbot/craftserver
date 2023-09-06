@@ -9,10 +9,10 @@ use craftserver_models::{
     feeds::{
         edit::EditFeed,
         generic::{Feed, FeedReference},
-        FeedInfo,
     },
-    GuildItemModel,
+    GuildItemModel, IdModel,
 };
+use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
     model::prelude::{
@@ -24,7 +24,6 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::query;
 
 use super::CommandResponse;
 use crate::{
@@ -74,47 +73,32 @@ impl Subcommand for FeedDeleteEditFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Ok(feed_ref) = options.get_from_str::<FeedReference>("feed") else {
+        let Ok(feed_ref) = options
+            .get_from_str::<FeedReference>("feed")
+            .transpose()
+            .unwrap()
+        else {
             return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let Ok(feed) = feed_ref.unwrap().fetch(&self.bot.db_pool).await else {
-            return Some(MISSING_FEED.into());
-        };
 
-        let address_string = feed.address_string();
-
-        let server_id: i64 = interaction
+        let server_id = interaction
             .guild_id
             .expect("must be run in a server")
             .0
-            .try_into()
-            .expect("id too big to store");
+            .to_i64();
 
-        let query_result = query!(
-            "delete from edit_feeds where ip = $1 and port = $2 and channel_id = $3 and guild_id = $4;",
-            feed.host(),
-            feed.port(),
-            feed.channel_id(),
-            server_id
+        let deleted = EditFeed::delete_id(feed_ref.id, server_id, &self.bot.db_pool)
+            .await
+            .unwrap();
+
+        Some(
+            if deleted {
+                ":wastebasket: Deleted an edit-style feed."
+            } else {
+                MISSING_FEED
+            }
+            .into(),
         )
-        .execute(&self.bot.db_pool)
-        .await.unwrap();
-
-        println!("Deleted edit feed for {address_string}");
-        let response = if query_result.rows_affected() == 0 {
-            format!(
-            ":x: Couldn't find any edit-style feed for `{}` in <#{}>. Use `/feed list` to view available feeds.",
-            &address_string, feed.channel_id()
-            )
-        } else {
-            format!(
-                ":wastebasket: Deleted an edit-style feed for `{}` in <#{}>",
-                &address_string,
-                feed.channel_id()
-            )
-        };
-
-        Some(response.into())
     }
 
     async fn autocomplete<'a>(
@@ -132,12 +116,11 @@ impl Subcommand for FeedDeleteEditFeedCommand {
                 .and_then(|value| value.as_str())
                 .map(|value| value.to_string())?;
 
-            let server_id: i64 = interaction
+            let server_id = interaction
                 .guild_id
                 .expect("must be run in a server")
                 .0
-                .try_into()
-                .expect("id too big to store");
+                .to_i64();
 
             let all_feeds = EditFeed::all_in_guild(server_id, &self.bot.db_pool)
                 .await

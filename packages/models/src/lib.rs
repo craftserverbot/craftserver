@@ -29,8 +29,8 @@ pub trait IdModel {
     async fn get(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<Self>
     where
         Self: Sized;
-    /// Delete an item by its id.
-    async fn delete_id(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<()>
+    /// Delete an item by its id. Requires a guild id to prevent cross-server mess-ups.
+    async fn delete_id(id: i32, guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<bool>
     where
         Self: Sized;
     /// Delete an item.

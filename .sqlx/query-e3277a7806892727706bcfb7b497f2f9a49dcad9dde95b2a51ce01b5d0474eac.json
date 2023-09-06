@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from edit_feeds where id = $1 and guild_id = $2;",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e3277a7806892727706bcfb7b497f2f9a49dcad9dde95b2a51ce01b5d0474eac"
+}

@@ -77,18 +77,14 @@ impl IdModel for Feed {
         }
     }
 
-    async fn delete_id(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<()> {
-        let (standard_feed, edit_feed, sidebar_feed) = tokio::join!(
-            StandardFeed::delete_id(id, db_pool),
-            EditFeed::delete_id(id, db_pool),
-            SidebarFeed::delete_id(id, db_pool),
-        );
+    async fn delete_id(id: i32, guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<bool> {
+        let (standard_feed, edit_feed, sidebar_feed) = tokio::try_join!(
+            StandardFeed::delete_id(id, guild_id, db_pool),
+            EditFeed::delete_id(id, guild_id, db_pool),
+            SidebarFeed::delete_id(id, guild_id, db_pool),
+        )?;
 
-        if standard_feed.is_ok() || edit_feed.is_ok() || sidebar_feed.is_ok() {
-            Ok(())
-        } else {
-            Err(sqlx::Error::RowNotFound)
-        }
+        Ok(standard_feed || edit_feed || sidebar_feed)
     }
 
     async fn delete(&self, db_pool: &Self::DbPool) -> sqlx::Result<()> {

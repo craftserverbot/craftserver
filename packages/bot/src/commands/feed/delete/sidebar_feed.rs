@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
-use crate::utils::{
-    feeds::search_feeds, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
-    MISSING_FEED,
+use crate::{
+    commands::feed,
+    utils::{
+        feeds::search_feeds, CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
+        MISSING_FEED,
+    },
 };
 use async_trait::async_trait;
 use craftserver_models::{
@@ -11,7 +14,7 @@ use craftserver_models::{
         sidebar::SidebarFeed,
         FeedInfo,
     },
-    GuildItemModel,
+    GuildItemModel, IdModel,
 };
 use craftserver_utils::{AsI64, AsU64};
 use serenity::{
@@ -25,7 +28,6 @@ use serenity::{
     },
     prelude::Context,
 };
-use sqlx::query;
 
 use super::CommandResponse;
 use crate::{
@@ -78,44 +80,27 @@ impl Subcommand for FeedDeleteSidebarFeedCommand {
     async fn run<'a>(
         &self,
         ctx: &Context,
-        interaction: &'a ApplicationCommandInteraction,
+        _interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let Ok(feed_ref) = options.get_from_str::<FeedReference>("feed") else {
+        let Ok(feed_ref) = options
+            .get_from_str::<FeedReference>("feed")
+            .transpose()
+            .unwrap()
+        else {
             return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let Ok(feed) = feed_ref.unwrap().fetch(&self.bot.db_pool).await else {
+        let Ok(feed) = feed_ref.fetch(&self.bot.db_pool).await else {
             return Some(MISSING_FEED.into());
         };
         let preserve_channel = options.get_bool("preserve-channel").unwrap_or(false);
 
-        let server_id = interaction
-            .guild_id
-            .expect("must be run in a server")
-            .0
-            .to_i64();
-
-        let query_result = query!(
-            "delete from sidebar_feeds where id = $1 and guild_id = $2;",
-            feed.id(),
-            server_id
-        )
-        .execute(&self.bot.db_pool)
-        .await
-        .unwrap();
-        assert!(query_result.rows_affected() >= 1);
-
+        feed.delete(&self.bot.db_pool).await.unwrap();
         if !preserve_channel {
-            let ctx = ctx.clone();
-            let channel_id = feed.channel_id().to_u64();
-            tokio::spawn(async move {
-                _ = ctx.http.delete_channel(channel_id).await;
-            });
+            _ = ctx.http.delete_channel(feed.channel_id().to_u64()).await;
         }
 
-        let address_string = feed.address_string();
-        println!("Deleted sidebar feed for {address_string}");
-        Some(format!(":wastebasket: Deleted a sidebar feed for `{address_string}`").into())
+        Some(":wastebasket: Deleted a sidebar-style feed.".into())
     }
 
     async fn autocomplete<'a>(

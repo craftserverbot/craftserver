@@ -30,15 +30,20 @@ impl IdModel for EditFeed {
             .await
     }
 
-    async fn delete_id(id: i32, db_pool: &Self::DbPool) -> sqlx::Result<()> {
-        query!("delete from edit_feeds where id = $1;", id)
-            .execute(db_pool)
-            .await?;
-        Ok(())
+    async fn delete_id(id: i32, guild_id: i64, db_pool: &Self::DbPool) -> sqlx::Result<bool> {
+        let res = query!(
+            "delete from edit_feeds where id = $1 and guild_id = $2;",
+            id,
+            guild_id
+        )
+        .execute(db_pool)
+        .await?;
+        Ok(res.rows_affected() != 0)
     }
 
     async fn delete(&self, db_pool: &Self::DbPool) -> sqlx::Result<()> {
-        Self::delete_id(self.id, db_pool).await
+        Self::delete_id(self.id, self.guild_id, db_pool).await?;
+        Ok(())
     }
 }
 
