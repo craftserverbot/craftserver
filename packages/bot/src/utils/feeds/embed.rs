@@ -24,8 +24,8 @@ use regex::{Captures, Regex};
 use serde_json::to_value;
 use serenity::{
     builder::{
-        CreateEmbed, CreateInteractionResponseData,
-        CreateInteractionResponseFollowup, CreateMessage, EditMessage,
+        CreateEmbed, CreateInteractionResponseData, CreateInteractionResponseFollowup,
+        CreateMessage, EditMessage,
     },
     http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, CacheHttp, Http},
     json::hashmap_to_json_map,
@@ -120,7 +120,12 @@ impl FeedEmbed {
             address,
             attachment: None,
             variant: match response {
-                Ok((ping, latency)) => FeedEmbedVariant::Ok(ping.into(), latency),
+                Ok((ping, latency)) => {
+                    let mut ping = JavaServerInfo::from(ping);
+                    ping.description.text =
+                        bedrock_emoji_map::replace_emojis(&ping.description.text);
+                    FeedEmbedVariant::Ok(ping, latency)
+                }
                 Err(BedrockPingError::ServerInfoParse { .. }) => FeedEmbedVariant::ParseErr(None),
                 Err(_) => FeedEmbedVariant::Err,
             },

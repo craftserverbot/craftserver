@@ -40,8 +40,9 @@ chrono.workspace = true
 craftserver-utils = { path = "../utils" }
 craftserver-models = { path = "../models" }
 psutil.workspace = true
-discordlist = { git = "https://github.com/craftserverbot/discordlist-rs", version = "0.1.0" }
+discordlist = { git = "https://github.com/craftserverbot/discordlist-rs" }
 topgg = { version = "1.1.1" }
+bedrock-emoji-map = { git = "https://github.com/craftserverbot/bedrock-emoji-map.git", tag = "v0.1.0" }
 
 
 [build-dependencies]
