@@ -2,9 +2,6 @@
 
 ## Environment Setup
 
-> **Note**
-> Skip this section if you're using GitHub Codespaces.
-
 First, make sure GitHub trusts your SSH key, some dependencies are private.
 
 Install Rust, Git, and PostgreSQL. Then install `sqlx-cli`:
@@ -30,28 +27,6 @@ sqlx database setup
 
 ## Compiling
 
-Make a file called `build.env` and add the build profile to it:
+Use `cargo build` during development. When ready to deploy, run `./deploy.sh` to compile CraftServer in release mode, back up the database, upload the binary to the server, and restart the bot.
 
-```env
-BUILD_PROFILE=developer
-```
-
-Use `developer` for a single-server setup and `official` for multiple servers.
-
-Now simply run `cargo build`.
-
-### Cross-compiling, macOS to Linux
-
-It's a bit more complicated here since the `ring` crate requires a C compiler.
-
-```sh
-rustup target add x86_64-unknown-linux-gnu
-
-brew tap SergioBenitez/osxct
-brew install x86_64-unknown-linux-gnu
-
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-unknown-linux-gnu-gcc
-export TARGET_CC=$(which x86_64-unknown-linux-gnu-gcc)
-
-cargo build --target=x86_64-unknown-linux-gnu --release
-```
+The deploy script will ask to make a Git tag, but that can be skipped by hitting return. Run `./deploy.sh -h` for a full list of options.
