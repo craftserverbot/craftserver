@@ -27,14 +27,17 @@ fatal_error() {
 }
 
 print_usage() {
+    echo "Build CraftServer and deploy it to a remote Linux server"
+    echo ""
     echo "Usage:"
-    echo "  ${SCRIPT_NAME} [-f] [-q] [-s] [-d] [-H <host>] [-p <profile>]"
+    echo "  ${SCRIPT_NAME} [-f] [-q] [-s] [-d] [-B] [-H <host>] [-p <profile>]"
     echo "  ${SCRIPT_NAME} -h"
     echo "Options:"
     echo "  -f: force deploy even if there are uncommitted changes"
     echo "  -q: quiet mode (less output)"
     echo "  -s: skip build before deploy"
     echo "  -d: dry run (don't make changes on remote host)"
+    echo '  -B: skip backing up remote database to `./backup.sql.gz`'
     echo "  -H: deploy to <host> over ssh/rsync (default: $target_host)"
     echo "  -p: build with <profile> (default: $profile)"
     echo "  -h: print this help message"
