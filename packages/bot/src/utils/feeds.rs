@@ -141,12 +141,9 @@ impl RunnableFeed for EditFeed {
         if let Err(serenity::Error::Http(err)) = &res {
             if let HttpError::UnsuccessfulRequest(res) = &**err {
                 if res.status_code == StatusCode::NOT_FOUND {
-                    let res = sqlx::query!(
-                        "update edit_feeds set message_id = null where channel_id = $1 and message_id = $2;",
-                        self.channel_id,
-                        message_id
-                    )
-                    .execute(db_pool).await;
+                    let res = sqlx::query!("delete from edit_feeds where id = $1;", self.id)
+                        .execute(db_pool)
+                        .await;
 
                     if let Err(err) = res {
                         sentry::capture_error(&err);
