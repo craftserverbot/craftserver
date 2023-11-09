@@ -35,17 +35,17 @@ impl ServerListService {
     async fn post_stats(dlist: &DiscordlistClient, topgg: &topgg::Client, guild_count: u64) {
         let dlist_result = dlist.set_guild_count(guild_count).await;
         let stats = NewStats::count_based(guild_count, None);
-        let topgg_result = topgg.post_stats(stats).await;
+        // let topgg_result = topgg.post_stats(stats).await;
 
         if let Err(err) = dlist_result {
             eprintln!("error: failed to update guild counts: {err}");
             sentry::capture_error(&err);
         }
 
-        if let Err(err) = topgg_result {
-            eprintln!("error: failed to update guild counts: {err}");
-            sentry::capture_error(&err);
-        }
+        // if let Err(err) = topgg_result {
+        // eprintln!("error: failed to update guild counts: {err}");
+        // sentry::capture_error(&err);
+        // }
     }
 }
 
@@ -66,7 +66,12 @@ impl Service for ServerListService {
         let shutdown_signal = Arc::new(AtomicBool::new(false));
         self.shutdown_signal = Some(shutdown_signal.clone());
 
-        let bot_id = ctx.cache.current_user_id().0;
+        let mut bot_id = ctx.cache.current_user_id().0;
+        if let Ok(bot_id_override) = env::var("SERVER_LIST_BOT_ID") {
+            bot_id = bot_id_override
+                .parse()
+                .expect("SERVER_LIST_BOT_ID should be a valid u64");
+        }
         let cache = ctx.cache.clone();
 
         tokio::spawn(async move {
