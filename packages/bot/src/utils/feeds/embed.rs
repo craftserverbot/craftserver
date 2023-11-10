@@ -22,6 +22,7 @@ use nu_ansi_term::Style;
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serde_json::to_value;
+use serenity::builder::EditInteractionResponse;
 use serenity::{
     builder::{
         CreateEmbed, CreateInteractionResponseData, CreateInteractionResponseFollowup,
@@ -335,17 +336,19 @@ impl FeedEmbed {
     }
 
     /// Followup to an interaction with this embed
-    pub async fn followup_component_interaction<'a>(
+    pub async fn followup_component_interaction(
         &self,
         ctx: impl CacheHttp,
         interaction: &MessageComponentInteraction,
-        extra: impl for<'b> FnOnce(&'b mut EditMessage),
+        extra: impl for<'b> FnOnce(&'b mut EditInteractionResponse),
     ) -> serenity::Result<Message> {
         let mut embed = CreateEmbed::default();
         self.create_embed()(&mut embed);
         let mut message = interaction
             .edit_original_interaction_response(&ctx.http(), |message| {
-                message.add_embed(embed.clone())
+                message.add_embed(embed.clone());
+                extra(message);
+                message
             })
             .await?;
 
@@ -358,7 +361,6 @@ impl FeedEmbed {
                 } else {
                     msg.remove_all_attachments();
                 }
-                extra(msg);
                 msg
             })
             .await?;

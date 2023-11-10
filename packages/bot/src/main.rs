@@ -239,11 +239,14 @@ impl EventHandler for Handler {
                         return;
                     };
                     let feed = FeedEmbed::new_from_address_str(&address, bedrock).await;
-                    feed.followup_component_interaction(&ctx.http, &interaction, |msg| {
-                        msg.set_components(create_components(bedrock));
-                    })
-                    .await
-                    .unwrap();
+                    _ = feed
+                        .followup_component_interaction(&ctx.http, &interaction, |msg| {
+                            msg.components(|components| {
+                                *components = create_components(bedrock);
+                                components
+                            });
+                        })
+                        .await;
                 }
                 _ => {}
             },
