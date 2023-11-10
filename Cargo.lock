@@ -302,7 +302,7 @@ dependencies = [
 
 [[package]]
 name = "craftserver"
-version = "1.9.1"
+version = "1.9.2"
 dependencies = [
  "async-trait",
  "backtrace",
