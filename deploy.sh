@@ -89,16 +89,16 @@ if [[ -z $skip_build ]]; then
     cargo build --target=x86_64-unknown-linux-gnu --profile "${profile}" --package craftserver
 fi
 
+if [[ -n $dry_run ]]; then
+    print "Dry run, exiting"
+    exit 0
+fi
+
 if [[ -z $no_backup ]]; then
     print "Backing up database"
     BACKUP_PATH="/var/craftserver/backup.sql.gz"
     ssh -l root "${target_host}" "pg_dump -d craftserver -h localhost -U craftserver -Z 9 > '${BACKUP_PATH}'"
     rsync -Pvz "root@${target_host}:${BACKUP_PATH}" "./backup.sql.gz"
-fi
-
-if [[ -n $dry_run ]]; then
-    print "Dry run, exiting"
-    exit 0
 fi
 
 print "Deploying to '${target_host}'"
