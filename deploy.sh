@@ -77,7 +77,7 @@ if [[ -n $REPLY ]]; then
     git push origin "${REPLY}"
 fi
 
-read -p "Deploy to '${target_host}' using '${profile}'? (y/N): "
+read -p "Deploy to '${target_host}' using '${profile}'? (Y/[n]): "
 if [[ $REPLY != 'Y' ]]; then
     fatal_error "cancelled"
 fi
