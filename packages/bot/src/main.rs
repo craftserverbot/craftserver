@@ -226,7 +226,9 @@ impl EventHandler for Handler {
                                     response
                                         .kind(InteractionResponseType::ChannelMessageWithSource)
                                         .interaction_response_data(|message| {
-                                            message.content("The person who ran the command must perform this action.")
+                                            message
+                                                .content("The person who ran the command must perform this action.")
+                                                .ephemeral(true)
                                         })
                                 })
                                 .await
