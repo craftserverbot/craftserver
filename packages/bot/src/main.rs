@@ -221,7 +221,7 @@ impl EventHandler for Handler {
                     let original = interaction.message.interaction.as_ref().unwrap();
                     let is_correct_user = original.user.id == interaction.user.id;
                     if !is_correct_user {
-                        interaction
+                        _ = interaction
                                 .create_interaction_response(&ctx.http, |response| {
                                     response
                                         .kind(InteractionResponseType::ChannelMessageWithSource)
@@ -231,8 +231,8 @@ impl EventHandler for Handler {
                                                 .ephemeral(true)
                                         })
                                 })
-                                .await
-                                .expect("failed to respond to button press");
+                                .await;
+                        return;
                     }
 
                     interaction.defer(&ctx.http).await.unwrap();
