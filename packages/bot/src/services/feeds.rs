@@ -55,7 +55,7 @@ impl FeedsService {
 
         query!(
             "INSERT INTO uptime_pings (ip, port, is_bedrock, was_online, expires_after) \
-                VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 MINUTE');",
+                VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 WEEK');",
             address.0,
             address.1 as i32,
             bedrock,
@@ -103,6 +103,9 @@ impl FeedsService {
     async fn dispatch_all_feeds(http: Arc<Http>, db_pool: &PgPool) -> sqlx::Result<()> {
         Self::dispatch_feeds_of_type(true, http.clone(), db_pool).await?;
         Self::dispatch_feeds_of_type(false, http.clone(), db_pool).await?;
+        query!("DELETE FROM uptime_pings WHERE expires_after < NOW();")
+            .execute(db_pool)
+            .await?;
         Ok(())
     }
 }
