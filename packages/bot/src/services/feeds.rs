@@ -20,7 +20,7 @@ use serenity::{
     prelude::Context,
 };
 use snafu::{Backtrace, Snafu};
-use sqlx::PgPool;
+use sqlx::{query, PgPool};
 use tokio::time::sleep_until;
 
 use super::Service;
@@ -52,6 +52,18 @@ impl FeedsService {
         db_pool: &PgPool,
     ) -> sqlx::Result<()> {
         let embed = Arc::new(FeedEmbed::new_from_address(address.clone(), bedrock).await);
+
+        query!(
+            "INSERT INTO uptime_pings (ip, port, is_bedrock, was_online, expires_after) \
+                VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 MINUTE');",
+            address.0,
+            address.1 as i32,
+            bedrock,
+            embed.is_online()
+        )
+        .execute(db_pool)
+        .await?;
+
         let mut feeds = Feed::all_with_address(bedrock, address, db_pool);
         while let Some(feed) = feeds.try_next().await? {
             let embed = embed.clone();

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO uptime_pings (ip, port, is_bedrock, was_online, expires_after) VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 MINUTE');",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb81add066273ec0c67b98caa04b5af761d85853cc39946f75ea11cdd9656892"
+}

@@ -450,6 +450,10 @@ impl FeedEmbed {
         })
         .await
     }
+
+    pub fn is_online(&self) -> bool {
+        matches!(self.variant, FeedEmbedVariant::Ok(..))
+    }
 }
 
 fn parse_favicon(favicon: String) -> Option<AttachmentType<'static>> {

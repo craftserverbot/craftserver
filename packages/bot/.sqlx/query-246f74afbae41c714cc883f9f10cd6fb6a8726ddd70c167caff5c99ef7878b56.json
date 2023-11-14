@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select ip, port, channel_id from standard_feeds where guild_id = $1;",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ip",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "port",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "channel_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "246f74afbae41c714cc883f9f10cd6fb6a8726ddd70c167caff5c99ef7878b56"
+}

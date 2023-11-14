@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update edit_feeds set message_id = $1 where id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5b8ae9bf9839b3181881c8e24049c6a0cd7a8e834b649fb81eb20f2db2730e18"
+}
