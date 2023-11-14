@@ -65,7 +65,7 @@ impl CommandInfo for ViewCommand {
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
         let address = options.get_string("address").unwrap();
-        let bedrock = options.get_bool("bedrock").unwrap_or(false);
+        let bedrock = options.get_bool("bedrock");
 
         VIEW_COMMAND_CACHE.insert(interaction.id.0, address.clone());
 
@@ -93,14 +93,14 @@ impl CommandInfo for ViewCommand {
                 if should_follow_up {
                     embed
                         .followup_interaction(&http, &interaction, |msg| {
-                            msg.set_components(create_components(bedrock));
+                            msg.set_components(create_components(embed.bedrock));
                         })
                         .await
                         .expect("failed to follow up view command");
                 } else {
                     embed
                         .interaction(&http, &interaction, |msg| {
-                            msg.set_components(create_components(bedrock));
+                            msg.set_components(create_components(embed.bedrock));
                         })
                         .await
                         .expect("failed to follow up view command");

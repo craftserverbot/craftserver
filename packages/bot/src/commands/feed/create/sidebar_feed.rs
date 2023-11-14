@@ -1,10 +1,7 @@
 use std::sync::Arc;
 
 use crate::utils::{
-    feeds::{
-        embed::{parse_address, FeedEmbed},
-        sidebar::SidebarFeedComponentExt,
-    },
+    feeds::{embed::FeedEmbed, sidebar::SidebarFeedComponentExt},
     CommandOptions, CommandOptionsExt, Named, INVALID_AUTOCOMPLETION,
 };
 use async_trait::async_trait;
@@ -102,7 +99,7 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
         else {
             return Some(INVALID_AUTOCOMPLETION.into());
         };
-        let bedrock = options.get_bool("bedrock").unwrap_or(false);
+        let bedrock = options.get_bool("bedrock");
         let category_id = options.get_snowflake("category");
 
         let server_id = interaction.guild_id.expect("must be run in a server");
@@ -117,9 +114,7 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
             return Some(":x: You can only have up to 5 sidebar feeds per server.".into());
         }
 
-        let parsed_address = parse_address(&address_string, bedrock);
-
-        let embed = FeedEmbed::new_from_address(parsed_address.clone(), bedrock).await;
+        let embed = FeedEmbed::new_from_address_str(&address_string, bedrock).await;
         let channel_name = component.display(&embed);
 
         let interaction = interaction.clone();
@@ -147,11 +142,11 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
                 return;
             };
 
-            let port: i32 = parsed_address.1.into();
+            let port: i32 = embed.address.1.into();
             query!(
                 "insert into sidebar_feeds (ip, port, channel_id, guild_id, component, is_bedrock) \
                 values ($1, $2, $3, $4, $5, $6);",
-                parsed_address.0,
+                embed.address.0,
                 port,
                 channel.id.0.to_i64(),
                 server_id.0.to_i64(),

@@ -1,9 +1,6 @@
 use std::sync::Arc;
 
-use crate::utils::{
-    feeds::embed::{parse_address, FeedEmbed},
-    CommandOptions, CommandOptionsExt, Named,
-};
+use crate::utils::{feeds::embed::FeedEmbed, CommandOptions, CommandOptionsExt, Named};
 use async_trait::async_trait;
 use craftserver_utils::AsI64;
 use serenity::{
@@ -74,9 +71,9 @@ impl Subcommand for FeedCreateEditFeedCommand {
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
-        let address_string = options.get_str("address").unwrap();
+        let address_str = options.get_str("address").unwrap();
         let channel_id = options.get_snowflake("channel").unwrap();
-        let bedrock = options.get_bool("bedrock").unwrap_or(false);
+        let bedrock = options.get_bool("bedrock");
 
         let server_id: i64 = interaction
             .guild_id
@@ -87,19 +84,18 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let channel_id_number = channel_id.to_i64();
         let channel_id = ChannelId::from(channel_id);
 
-        let address = parse_address(address_string, bedrock);
-        let embed = FeedEmbed::new_from_address(address.clone(), bedrock).await;
+        let embed = FeedEmbed::new_from_address_str(address_str, bedrock).await;
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
             return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
         };
 
-        let port: i32 = address.1.into();
+        let port: i32 = embed.address.1.into();
         let message_id: i64 = message.id.0.to_i64();
 
         query!(
             "insert into edit_feeds (ip, port, channel_id, message_id, guild_id, is_bedrock) \
             values ($1, $2, $3, $4, $5, $6);",
-            address.0,
+            embed.address.0,
             port,
             channel_id_number,
             message_id,
@@ -110,12 +106,12 @@ impl Subcommand for FeedCreateEditFeedCommand {
         .await
         .unwrap();
 
-        println!("New edit feed for {address_string}");
+        println!("New edit feed for {address_str}");
 
         Some(
             format!(
                 ":white_check_mark: Created an edit-style status \
-                feed for `{address_string}` in <#{channel_id}>"
+                feed for `{address_str}` in <#{channel_id}>"
             )
             .into(),
         )

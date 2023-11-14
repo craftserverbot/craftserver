@@ -268,7 +268,7 @@ impl FeedEmbed {
         }
     }
 
-    /// Ping the provided server info, then create an embed with its information
+    /// Ping the provided Java server, then create an embed with its information
     pub async fn new_from_address(server: (String, u16), bedrock: bool) -> Self {
         if bedrock {
             let ping =
@@ -282,11 +282,20 @@ impl FeedEmbed {
     }
 
     /// Parse and ping the provided server info, then create an embed with its information
-    pub async fn new_from_address_str(server: &str, bedrock: bool) -> Self {
-        Self::new_from_address(parse_address(server, bedrock), bedrock).await
+    pub async fn new_from_address_str(server: &str, bedrock: Option<bool>) -> Self {
+        if let Some(bedrock) = bedrock {
+            let address = parse_address(server, bedrock);
+            Self::new_from_address(address, bedrock).await
+        } else {
+            tokio::select! {
+                ping = Self::new_from_address(parse_address(server, false), false) => ping,
+                ping = Self::new_from_address(parse_address(server, true), true) => ping,
+            }
+        }
     }
 
     /// Ping the provided feed, then create an embed with its information
+    #[inline]
     pub async fn new_from_feed(feed: &impl FeedInfo) -> Self {
         Self::new_from_address(feed.address(), feed.is_bedrock()).await
     }

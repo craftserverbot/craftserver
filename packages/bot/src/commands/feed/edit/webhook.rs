@@ -7,11 +7,9 @@ use crate::utils::{
     WEBHOOK_TOKEN_CACHE,
 };
 use async_trait::async_trait;
-use craftserver_models::{
-    feeds::{
-        generic::{Feed, FeedReference},
-        FeedInfo,
-    },
+use craftserver_models::feeds::{
+    generic::{Feed, FeedReference},
+    FeedInfo,
 };
 use craftserver_utils::{AsI64, AsU64};
 use dashmap::DashMap;
