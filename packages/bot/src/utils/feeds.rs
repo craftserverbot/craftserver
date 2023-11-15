@@ -75,7 +75,7 @@ impl RunnableFeed for StandardFeed {
             .check_hash(
                 db_pool,
                 force_update,
-                Box::new(|hasher| embed.variant.hash(hasher)),
+                Box::new(|hasher| embed.data().hash(hasher)),
             )
             .await;
 

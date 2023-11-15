@@ -6,7 +6,7 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use craftserver_models::feeds::FeedInfo;
+use craftserver_models::{feeds::FeedInfo, uptime::UptimeData};
 use craftserver_utils::AsI64;
 use elytra_ping::{
     bedrock::{BedrockPingError, BedrockServerInfo},
@@ -43,6 +43,7 @@ use serenity::{
     utils::{Color, MessageBuilder},
 };
 use server_mappings::get_pretty_name;
+use sqlx::PgPool;
 use unindent::unindent;
 
 use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PING_TIMEOUT};
@@ -81,10 +82,11 @@ impl Hash for FeedEmbedVariant {
 /// Use one of the various methods to send it in a certain context.
 #[derive(Debug, Clone)]
 pub struct FeedEmbed {
-    pub variant: FeedEmbedVariant,
-    pub address: (String, u16),
-    pub attachment: Option<AttachmentType<'static>>,
-    pub bedrock: bool,
+    variant: FeedEmbedVariant,
+    address: (String, u16),
+    attachment: Option<AttachmentType<'static>>,
+    bedrock: bool,
+    uptime_data: Option<UptimeData>,
 }
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
@@ -110,6 +112,7 @@ impl FeedEmbed {
             },
             variant,
             bedrock: false,
+            uptime_data: None,
         }
     }
 
@@ -131,6 +134,7 @@ impl FeedEmbed {
                 Err(_) => FeedEmbedVariant::Err,
             },
             bedrock: true,
+            uptime_data: None,
         }
     }
 
@@ -229,6 +233,11 @@ impl FeedEmbed {
                         embed.field("Version", version.name.escape_md(), false);
                     }
 
+                    if let Some(uptime) = &self.uptime_data {
+                        let percentage = (uptime.uptime_percent() * 100.0).round();
+                        embed.field("Uptime (this week)", format!("{percentage}%"), true);
+                    }
+
                     let rendered_description =
                         unindent(&format_server_description(&ping.description)).escape_codeblock();
                     embed.description(
@@ -269,8 +278,8 @@ impl FeedEmbed {
     }
 
     /// Ping the provided Java server, then create an embed with its information
-    pub async fn new_from_address(server: (String, u16), bedrock: bool) -> Self {
-        if bedrock {
+    pub async fn new_from_address(server: (String, u16), bedrock: bool, db_pool: &PgPool) -> Self {
+        let embed = if bedrock {
             let ping =
                 elytra_ping::bedrock::ping(server.clone(), BEDROCK_RETRY_TIMEOUT, BEDROCK_RETRIES)
                     .await;
@@ -278,26 +287,33 @@ impl FeedEmbed {
         } else {
             let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
             Self::new(server, ping)
-        }
+        };
+        embed.log_uptime_data(db_pool).await.unwrap();
+        embed
     }
 
     /// Parse and ping the provided server info, then create an embed with its information
-    pub async fn new_from_address_str(server: &str, bedrock: Option<bool>) -> Self {
+    pub async fn new_from_address_str(
+        server: &str,
+        bedrock: Option<bool>,
+        db_pool: &PgPool,
+    ) -> Self {
         if let Some(bedrock) = bedrock {
             let address = parse_address(server, bedrock);
-            Self::new_from_address(address, bedrock).await
+            Self::new_from_address(address, bedrock, db_pool).await
         } else {
             tokio::select! {
-                ping = Self::new_from_address(parse_address(server, false), false) => ping,
-                ping = Self::new_from_address(parse_address(server, true), true) => ping,
+                ping = Self::new_from_address(parse_address(server, false), false, db_pool) => ping,
+                ping = Self::new_from_address(parse_address(server, true), true, db_pool) => ping,
             }
         }
     }
 
     /// Ping the provided feed, then create an embed with its information
-    #[inline]
-    pub async fn new_from_feed(feed: &impl FeedInfo) -> Self {
-        Self::new_from_address(feed.address(), feed.is_bedrock()).await
+    pub async fn new_from_feed(feed: &impl FeedInfo, db_pool: &PgPool) -> Self {
+        let mut embed = Self::new_from_address(feed.address(), feed.is_bedrock(), db_pool).await;
+        embed.add_uptime_data(db_pool).await.unwrap();
+        embed
     }
 
     /// Respond to an interaction with this embed
@@ -453,6 +469,38 @@ impl FeedEmbed {
 
     pub fn is_online(&self) -> bool {
         matches!(self.variant, FeedEmbedVariant::Ok(..))
+    }
+
+    pub fn is_bedrock(&self) -> bool {
+        self.bedrock
+    }
+
+    pub fn data(&self) -> &FeedEmbedVariant {
+        &self.variant
+    }
+
+    pub fn ip(&self) -> &str {
+        &self.address.0
+    }
+
+    pub fn port(&self) -> u16 {
+        self.address.1
+    }
+
+    pub fn address_ref(&self) -> (&str, u16) {
+        (&self.address.0, self.address.1)
+    }
+
+    /// Log whether this ping was successful so that server uptime data can be retrieved later.
+    pub async fn log_uptime_data(&self, db_pool: &PgPool) -> sqlx::Result<()> {
+        UptimeData::update(self.address_ref(), self.bedrock, self.is_online(), db_pool).await
+    }
+
+    /// Retrieve uptime data for this server and display it in the embed.
+    pub async fn add_uptime_data(&mut self, db_pool: &PgPool) -> sqlx::Result<()> {
+        let data = UptimeData::for_server(self.address_ref(), self.is_bedrock(), db_pool).await?;
+        self.uptime_data = Some(data);
+        Ok(())
     }
 }
 

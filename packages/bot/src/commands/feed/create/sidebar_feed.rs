@@ -114,7 +114,9 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
             return Some(":x: You can only have up to 5 sidebar feeds per server.".into());
         }
 
-        let embed = FeedEmbed::new_from_address_str(&address_string, bedrock).await;
+        let mut embed =
+            FeedEmbed::new_from_address_str(&address_string, bedrock, &self.bot.db_pool).await;
+        embed.add_uptime_data(&self.bot.db_pool).await.unwrap();
         let channel_name = component.display(&embed);
 
         let interaction = interaction.clone();
@@ -142,12 +144,11 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
                 return;
             };
 
-            let port: i32 = embed.address.1.into();
             query!(
                 "insert into sidebar_feeds (ip, port, channel_id, guild_id, component, is_bedrock) \
                 values ($1, $2, $3, $4, $5, $6);",
-                embed.address.0,
-                port,
+                embed.ip(),
+                i32::from(embed.port()),
                 channel.id.0.to_i64(),
                 server_id.0.to_i64(),
                 component as SidebarFeedComponent,

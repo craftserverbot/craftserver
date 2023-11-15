@@ -84,21 +84,20 @@ impl Subcommand for FeedCreateEditFeedCommand {
         let channel_id_number = channel_id.to_i64();
         let channel_id = ChannelId::from(channel_id);
 
-        let embed = FeedEmbed::new_from_address_str(address_str, bedrock).await;
+        let mut embed =
+            FeedEmbed::new_from_address_str(address_str, bedrock, &self.bot.db_pool).await;
+        embed.add_uptime_data(&self.bot.db_pool).await.unwrap();
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
             return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
         };
 
-        let port: i32 = embed.address.1.into();
-        let message_id: i64 = message.id.0.to_i64();
-
         query!(
             "insert into edit_feeds (ip, port, channel_id, message_id, guild_id, is_bedrock) \
             values ($1, $2, $3, $4, $5, $6);",
-            embed.address.0,
-            port,
+            embed.ip(),
+            i32::from(embed.port()),
             channel_id_number,
-            message_id,
+            message.id.0.to_i64(),
             server_id,
             bedrock,
         )

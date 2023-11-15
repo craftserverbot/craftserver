@@ -22,7 +22,9 @@ use crate::Bot;
 
 const NAME: &str = "view";
 
-pub struct ViewCommand;
+pub struct ViewCommand {
+    bot: Arc<Bot>,
+}
 
 impl Named for ViewCommand {
     fn get_name(&self) -> &'static str {
@@ -32,8 +34,8 @@ impl Named for ViewCommand {
 
 #[async_trait]
 impl CommandInfo for ViewCommand {
-    fn new(_bot: Arc<Bot>) -> Self {
-        Self
+    fn new(bot: Arc<Bot>) -> Self {
+        Self { bot }
     }
 
     fn register<'a>(
@@ -82,8 +84,9 @@ impl CommandInfo for ViewCommand {
             let http = ctx.http.clone();
             let interaction = interaction.clone();
             let response_state = response_state.clone();
+            let db_pool = self.bot.db_pool.clone();
             tokio::spawn(async move {
-                let embed = FeedEmbed::new_from_address_str(&address, bedrock).await;
+                let embed = FeedEmbed::new_from_address_str(&address, bedrock, &db_pool).await;
 
                 let mut response_state = response_state.lock().await;
                 let should_follow_up = *response_state == ResponseState::Deferred;
@@ -93,14 +96,14 @@ impl CommandInfo for ViewCommand {
                 if should_follow_up {
                     embed
                         .followup_interaction(&http, &interaction, |msg| {
-                            msg.set_components(create_components(embed.bedrock));
+                            msg.set_components(create_components(embed.is_bedrock()));
                         })
                         .await
                         .expect("failed to follow up view command");
                 } else {
                     embed
                         .interaction(&http, &interaction, |msg| {
-                            msg.set_components(create_components(embed.bedrock));
+                            msg.set_components(create_components(embed.is_bedrock()));
                         })
                         .await
                         .expect("failed to follow up view command");

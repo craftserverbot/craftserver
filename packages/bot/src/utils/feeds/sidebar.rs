@@ -10,7 +10,7 @@ pub trait SidebarFeedComponentExt {
 
 impl SidebarFeedComponentExt for SidebarFeedComponent {
     fn display(&self, embed: &FeedEmbed) -> String {
-        let (data, duration) = match &embed.variant {
+        let (data, duration) = match embed.data() {
             FeedEmbedVariant::Ok(data, duration) => (data, duration),
             FeedEmbedVariant::ParseErr(_) => {
                 return "Server unavailable".to_string();

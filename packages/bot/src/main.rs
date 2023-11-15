@@ -240,7 +240,9 @@ impl EventHandler for Handler {
                     let Some(address) = VIEW_COMMAND_CACHE.get(&original.id.0) else {
                         return;
                     };
-                    let feed = FeedEmbed::new_from_address_str(&address, Some(bedrock)).await;
+                    let feed =
+                        FeedEmbed::new_from_address_str(&address, Some(bedrock), &self.bot.db_pool)
+                            .await;
                     _ = feed
                         .followup_component_interaction(&ctx.http, &interaction, |msg| {
                             msg.components(|components| {

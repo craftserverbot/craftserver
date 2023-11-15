@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM uptime_pings WHERE expires_after < NOW();",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c751300bb9bcda2a4350f046bb63d58ed5d3b909f96b52dca45e6643740f264a"
+}

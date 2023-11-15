@@ -175,7 +175,7 @@ impl Subcommand for FeedEditWebhookCommand {
             let mut webhook_delete_failed = false;
 
             let message_id = if matches!(feed, Feed::Edit(_)) {
-                let embed = FeedEmbed::new_from_feed(&feed).await;
+                let embed = FeedEmbed::new_from_feed(&feed, &db_pool).await;
                 if let Some(ref webhook) = webhook {
                     let message = embed
                         .webhook(&http, webhook.id.0, webhook.token.clone())

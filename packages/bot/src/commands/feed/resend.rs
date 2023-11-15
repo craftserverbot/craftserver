@@ -142,7 +142,8 @@ impl Subcommand for FeedResendCommand {
 ///
 /// Panics if the feed is a Sidebar Feed because they don't use messages.
 async fn resend(http: &Http, db_pool: PgPool, feed: Feed) -> Result<Option<Message>, String> {
-    let embed = FeedEmbed::new_from_feed(&feed).await;
+    let embed = FeedEmbed::new_from_feed(&feed, &db_pool).await;
+
     // use the standard-feed logic to always send a new message instead of editing the old one
     let is_edit_feed = matches!(feed, Feed::Edit(_));
     let feed_as_standard = StandardFeed::try_from(feed).unwrap();
