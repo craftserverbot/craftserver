@@ -302,9 +302,21 @@ impl FeedEmbed {
             let address = parse_address(server, bedrock);
             Self::new_from_address(address, bedrock, db_pool).await
         } else {
-            tokio::select! {
-                ping = Self::new_from_address(parse_address(server, false), false, db_pool) => ping,
-                ping = Self::new_from_address(parse_address(server, true), true, db_pool) => ping,
+            let ping = |bedrock: bool| async move {
+                Self::new_from_address(parse_address(server, bedrock), bedrock, db_pool).await
+            };
+            let java = ping(false);
+            let bedrock = ping(true);
+            let java = java.await;
+            if java.is_online() {
+                java
+            } else {
+                let bedrock = bedrock.await;
+                if bedrock.is_online() {
+                    bedrock
+                } else {
+                    java
+                }
             }
         }
     }
