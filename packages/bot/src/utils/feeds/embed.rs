@@ -90,7 +90,7 @@ pub struct FeedEmbed {
     address: (String, u16),
     attachment: Option<AttachmentType<'static>>,
     bedrock: bool,
-    uptime_data: Option<HistoricalData>,
+    server_history: Option<HistoricalData>,
 }
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
@@ -116,7 +116,7 @@ impl FeedEmbed {
             },
             variant,
             bedrock: false,
-            uptime_data: None,
+            server_history: None,
         }
     }
 
@@ -138,132 +138,125 @@ impl FeedEmbed {
                 Err(_) => FeedEmbedVariant::Err,
             },
             bedrock: true,
-            uptime_data: None,
+            server_history: None,
         }
     }
 
-    fn create_embed(&self) -> impl FnOnce(&mut CreateEmbed) -> &mut CreateEmbed + '_ {
-        |embed| {
-            embed.timestamp(Timestamp::now());
+    fn create_embeds(&self) -> Vec<CreateEmbed> {
+        let mut primary_embed = CreateEmbed::default();
 
-            let default_address = if self.bedrock {
-                BEDROCK_PORT
-            } else {
-                JAVA_PORT
-            };
+        primary_embed.timestamp(Timestamp::now());
 
-            let address_string = {
-                let mut ip = self.address.0.clone();
-                if self.address.1 != default_address {
-                    write!(ip, ":{}", self.address.1).unwrap();
-                }
-                ip
-            };
+        let default_address = if self.bedrock {
+            BEDROCK_PORT
+        } else {
+            JAVA_PORT
+        };
 
-            let mut footer_components = Vec::new();
-
-            let pretty_name = get_pretty_name(&self.address.0);
-            if pretty_name.is_some() {
-                footer_components.push(&*address_string);
+        let address_string = {
+            let mut ip = self.address.0.clone();
+            if self.address.1 != default_address {
+                write!(ip, ":{}", self.address.1).unwrap();
             }
+            ip
+        };
 
-            let latency_ms: Option<String> = match &self.variant {
-                FeedEmbedVariant::Ok(_, latency) => {
-                    Some(format!("Latency: {}ms", latency.as_millis()))
-                }
-                _ => None,
-            };
-            if let Some(latency) = &latency_ms {
-                footer_components.push(latency);
-            }
+        let mut footer_components = Vec::new();
 
-            let footer_text = footer_components.join("\u{2004}•\u{2004}");
-            if !footer_text.is_empty() {
-                embed.footer(|footer| footer.text(footer_text));
-            }
+        let pretty_name = get_pretty_name(&self.address.0);
+        if pretty_name.is_some() {
+            footer_components.push(&*address_string);
+        }
 
-            embed.title(pretty_name.unwrap_or(&address_string));
+        let latency_ms: Option<String> = match &self.variant {
+            FeedEmbedVariant::Ok(_, latency) => Some(format!("Latency: {}ms", latency.as_millis())),
+            _ => None,
+        };
+        if let Some(latency) = &latency_ms {
+            footer_components.push(latency);
+        }
 
-            match &self.variant {
-                FeedEmbedVariant::Ok(ping, _) => {
-                    embed.color(Color::KERBAL);
+        let footer_text = footer_components.join("\u{2004}•\u{2004}");
+        if !footer_text.is_empty() {
+            primary_embed.footer(|footer| footer.text(footer_text));
+        }
 
-                    if let Some(players) = &ping.players {
-                        let fraction = PlayerCount(players.online, players.max).to_string();
-                        let mut use_short_format = true;
+        primary_embed.title(pretty_name.unwrap_or(&address_string));
 
-                        // short players format is used if there are no players in the sample
-                        if let Some(sample) = &players.sample {
-                            let sample_size = sample.len();
-                            if !sample.is_empty() {
-                                use_short_format = false;
-                                let raw_block = sample
-                                    .iter()
-                                    .filter_map(|player| player.name.as_deref())
-                                    .collect::<Vec<_>>()
-                                    .join("\n");
-                                let mut rendered =
-                                    unindent(&format_legacy_text(raw_block)).escape_codeblock();
+        match &self.variant {
+            FeedEmbedVariant::Ok(ping, _) => {
+                primary_embed.color(Color::KERBAL);
 
-                                // make it clear to the user that these are not the only players online
-                                if sample_size < players.online as usize {
-                                    let remaining = players.online as usize - sample_size;
-                                    write!(rendered, "\n\x1b[0m... and {remaining} more ...",)
-                                        .unwrap();
-                                }
+                if let Some(players) = &ping.players {
+                    let fraction = PlayerCount(players.online, players.max).to_string();
+                    let mut use_short_format = true;
 
-                                embed.field(
-                                    format!("Players - {fraction}"),
-                                    MessageBuilder::new().push_codeblock(rendered, Some("ansi")),
-                                    false,
-                                );
+                    // short players format is used if there are no players in the sample
+                    if let Some(sample) = &players.sample {
+                        let sample_size = sample.len();
+                        if !sample.is_empty() {
+                            use_short_format = false;
+                            let raw_block = sample
+                                .iter()
+                                .filter_map(|player| player.name.as_deref())
+                                .collect::<Vec<_>>()
+                                .join("\n");
+                            let mut rendered =
+                                unindent(&format_legacy_text(raw_block)).escape_codeblock();
+
+                            // make it clear to the user that these are not the only players online
+                            if sample_size < players.online as usize {
+                                let remaining = players.online as usize - sample_size;
+                                write!(rendered, "\n\x1b[0m... and {remaining} more ...",).unwrap();
                             }
-                        }
 
-                        if use_short_format {
-                            embed.field(
-                                "Players",
-                                PlayerCount(players.online, players.max).to_string(),
-                                true,
+                            primary_embed.field(
+                                format!("Players - {fraction}"),
+                                MessageBuilder::new().push_codeblock(rendered, Some("ansi")),
+                                false,
                             );
                         }
                     }
 
-                    if self.attachment.is_some() {
-                        embed.thumbnail(THUMBNAIL_URL);
-                    }
-
-                    if let Some(version) = &ping.version {
-                        embed.field("Version", version.name.escape_md(), false);
-                    }
-
-                    if let Some(uptime) = &self.uptime_data {
-                        let percentage = (uptime.uptime_percent() * 100.0).round();
-                        embed.field("Uptime (this week)", format!("{percentage}%"), true);
-                    }
-
-                    let rendered_description =
-                        unindent(&format_server_description(&ping.description)).escape_codeblock();
-                    embed.description(
-                        MessageBuilder::new().push_codeblock(rendered_description, Some("ansi")),
-                    );
-                }
-                FeedEmbedVariant::ParseErr(source) => {
-                    embed.color(Color::GOLD);
-                    embed.field(
-                        "Note",
-                        "The server appears to be online, but is incompatible with CraftServer.",
-                        false,
-                    );
-                    embed.thumbnail(PACK_PNG_URL);
-
-                    if let Some(source) = source {
-                        embed.field("Debug Details", source, false);
+                    if use_short_format {
+                        primary_embed.field(
+                            "Players",
+                            PlayerCount(players.online, players.max).to_string(),
+                            true,
+                        );
                     }
                 }
-                FeedEmbedVariant::Err => {
-                    embed.color(Color::DARK_RED);
-                    embed.field(
+
+                if self.attachment.is_some() {
+                    primary_embed.thumbnail(THUMBNAIL_URL);
+                }
+
+                if let Some(version) = &ping.version {
+                    primary_embed.field("Version", version.name.escape_md(), false);
+                }
+
+                let rendered_description =
+                    unindent(&format_server_description(&ping.description)).escape_codeblock();
+                primary_embed.description(
+                    MessageBuilder::new().push_codeblock(rendered_description, Some("ansi")),
+                );
+            }
+            FeedEmbedVariant::ParseErr(source) => {
+                primary_embed.color(Color::GOLD);
+                primary_embed.field(
+                    "Note",
+                    "The server appears to be online, but is incompatible with CraftServer.",
+                    false,
+                );
+                primary_embed.thumbnail(PACK_PNG_URL);
+
+                if let Some(source) = source {
+                    primary_embed.field("Debug Details", source, false);
+                }
+            }
+            FeedEmbedVariant::Err => {
+                primary_embed.color(Color::DARK_RED);
+                primary_embed.field(
                     "Troubleshooting",
                     indoc! {"
                         1. Double check the server address. Even small differences (e.g. `minecraft.net` vs `mynecraft.net`) will cause issues.
@@ -273,12 +266,31 @@ impl FeedEmbed {
                     "},
                     false,
                 );
-                    embed.thumbnail(PACK_PNG_URL);
-                }
+                primary_embed.thumbnail(PACK_PNG_URL);
             }
-
-            embed
         }
+
+        let mut embeds = vec![primary_embed];
+
+        if let Some(history) = &self.server_history {
+            embeds.push(Self::create_history_embed(history));
+        }
+
+        embeds
+    }
+
+    fn create_history_embed(history: &HistoricalData) -> CreateEmbed {
+        let mut embed = CreateEmbed::default();
+        embed.title("Week in Summary");
+        let uptime = (history.uptime_percent() * 100.0).round();
+        let player_history = history.pings.iter().map(|p| p.players);
+        let avg_players = player_history.clone().sum::<u32>() / history.samples() as u32;
+        embed.field("Uptime", format!("{uptime}%"), true).field(
+            "Average Players",
+            PlayerCount::format_number(avg_players),
+            true,
+        );
+        embed
     }
 
     /// Ping the provided Java server, then create an embed with its information
@@ -350,7 +362,7 @@ impl FeedEmbed {
                             message.add_file(image.clone());
                         }
 
-                        message.embed(self.create_embed());
+                        message.add_embeds(self.create_embeds());
                         extra(message);
                         message
                     })
@@ -371,7 +383,7 @@ impl FeedEmbed {
                     message.add_file(image.clone());
                 }
 
-                message.embed(self.create_embed());
+                message.add_embeds(self.create_embeds());
                 extra(message);
                 message
             })
@@ -385,11 +397,10 @@ impl FeedEmbed {
         interaction: &MessageComponentInteraction,
         extra: impl for<'b> FnOnce(&'b mut EditInteractionResponse),
     ) -> serenity::Result<Message> {
-        let mut embed = CreateEmbed::default();
-        self.create_embed()(&mut embed);
+        let embeds = self.create_embeds();
         let mut message = interaction
             .edit_original_interaction_response(&ctx.http(), |message| {
-                message.add_embed(embed.clone());
+                message.add_embeds(embeds.clone());
                 extra(message);
                 message
             })
@@ -398,7 +409,7 @@ impl FeedEmbed {
         // cursed - have to send twice because we can't edit attachments in edit_original_interaction_response
         message
             .edit(ctx, |msg| {
-                msg.set_embed(embed);
+                msg.set_embeds(embeds);
                 if let Some(image) = &self.attachment {
                     msg.attachment(image.clone());
                 } else {
@@ -423,7 +434,7 @@ impl FeedEmbed {
                     message = message.add_file(image.clone());
                 }
 
-                message.embed(self.create_embed())
+                message.add_embeds(self.create_embeds())
             })
             .await
     }
@@ -444,7 +455,7 @@ impl FeedEmbed {
                 message = message.add_file(image.clone());
             }
 
-            message.embed(self.create_embed())
+            message.add_embeds(self.create_embeds())
         })
         .await
     }
@@ -461,7 +472,7 @@ impl FeedEmbed {
                 if let Some(image) = &self.attachment {
                     message = message.attachment(image.clone());
                 }
-                message.embed(self.create_embed())
+                message.add_embeds(self.create_embeds())
             })
             .await
     }
@@ -480,7 +491,7 @@ impl FeedEmbed {
                 message.remove_all_attachments();
                 message = message.attachment(image.clone());
             }
-            message.embed(self.create_embed())
+            message.add_embeds(self.create_embeds())
         })
         .await
     }
@@ -524,9 +535,8 @@ impl FeedEmbed {
 
     /// Retrieve statistics for this server and display them in the embed.
     pub async fn add_statistics(&mut self, db_pool: &PgPool) -> sqlx::Result<()> {
-        let data =
-            HistoricalData::for_server(self.address_ref(), self.is_bedrock(), db_pool).await?;
-        self.uptime_data = Some(data);
+        self.server_history =
+            Some(HistoricalData::for_server(self.address_ref(), self.is_bedrock(), db_pool).await?);
         Ok(())
     }
 }

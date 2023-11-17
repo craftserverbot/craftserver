@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use chrono::{DateTime, Utc};
 use sqlx::{query, PgPool};
 
@@ -18,7 +20,7 @@ pub struct HistoricalData {
     /// The number of times the server was pinged this week and was also online.
     pub online_samples: u64,
     /// Previous pings this week. Older pings are first.
-    pub pings: Vec<HistoricalPing>,
+    pub pings: Arc<Vec<HistoricalPing>>,
 }
 
 impl HistoricalData {
@@ -70,13 +72,15 @@ impl HistoricalData {
         let (pings, extra_data) = tokio::try_join!(pings, extra_data)?;
         Ok(Self {
             online_samples: extra_data.online_samples.try_into().unwrap(),
-            pings: pings
-                .into_iter()
-                .map(|row| HistoricalPing {
-                    players: row.players_online as u32,
-                    at: row.ping_time,
-                })
-                .collect(),
+            pings: Arc::new(
+                pings
+                    .into_iter()
+                    .map(|row| HistoricalPing {
+                        players: row.players_online as u32,
+                        at: row.ping_time,
+                    })
+                    .collect(),
+            ),
         })
     }
 
