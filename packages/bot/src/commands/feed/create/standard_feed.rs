@@ -1,7 +1,14 @@
 use std::sync::Arc;
 
-use crate::utils::{feeds::embed::parse_address, CommandOptions, CommandOptionsExt, Named};
+use crate::utils::{
+    feeds::{
+        embed::{parse_address, FeedEmbed},
+        RunnableFeed,
+    },
+    CommandOptions, CommandOptionsExt, Named,
+};
 use async_trait::async_trait;
+use craftserver_models::feeds::standard::StandardFeed;
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -67,7 +74,7 @@ impl Subcommand for FeedCreateStandardFeedCommand {
 
     async fn run<'a>(
         &self,
-        _ctx: &Context,
+        ctx: &Context,
         interaction: &'a ApplicationCommandInteraction,
         options: CommandOptions<'a>,
     ) -> Option<CommandResponse<'a>> {
@@ -99,9 +106,25 @@ impl Subcommand for FeedCreateStandardFeedCommand {
 
         println!("New status feed for {address_string}");
 
+        let db_pool = self.bot.db_pool.clone();
+        let http = ctx.http.clone();
+        tokio::spawn(async move {
+            let temp_feed = StandardFeed {
+                channel_id,
+                guild_id: server_id,
+                ip: address,
+                port,
+                is_bedrock: bedrock,
+                id: 0,
+                last_data_hash: None,
+                webhook_id: None,
+            };
+            let embed = FeedEmbed::new_from_feed(&temp_feed, &db_pool).await;
+            _ = temp_feed.update(&embed, &http, &db_pool, true).await;
+        });
+
         Some(format!(
-            ":white_check_mark: Created a standard-style status feed for `{address_string}` in <#{channel_id}>. \
-            A status update will be posted every few minutes, and you can send one immediately with `/feed resend`.",
+            ":white_check_mark: Created a standard-style status feed for `{address_string}` in <#{channel_id}>.",
         ).into())
     }
 }
