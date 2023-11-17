@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::utils::{feeds::embed::FeedEmbed, CommandOptions, CommandOptionsExt, Named};
 use async_trait::async_trait;
+use craftserver_models::feeds::edit::EditFeed;
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -99,7 +100,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
             channel_id_number,
             message.id.0.to_i64(),
             server_id,
-            bedrock,
+            embed.is_bedrock(),
         )
         .execute(&self.bot.db_pool)
         .await

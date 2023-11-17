@@ -152,7 +152,7 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
                 channel.id.0.to_i64(),
                 server_id.0.to_i64(),
                 component as SidebarFeedComponent,
-                bedrock,
+                embed.is_bedrock(),
             )
             .execute(&bot.db_pool)
             .await
