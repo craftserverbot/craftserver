@@ -6,7 +6,10 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use craftserver_models::{feeds::FeedInfo, uptime::UptimeData};
+use craftserver_models::{
+    feeds::FeedInfo,
+    history::{HistoricalData, ServerPing},
+};
 use craftserver_utils::AsI64;
 use elytra_ping::{
     bedrock::{BedrockPingError, BedrockServerInfo},
@@ -87,7 +90,7 @@ pub struct FeedEmbed {
     address: (String, u16),
     attachment: Option<AttachmentType<'static>>,
     bedrock: bool,
-    uptime_data: Option<UptimeData>,
+    uptime_data: Option<HistoricalData>,
 }
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
@@ -289,7 +292,7 @@ impl FeedEmbed {
             let ping = ping_or_timeout(server.clone(), PING_TIMEOUT).await;
             Self::new(server, ping)
         };
-        embed.log_uptime_data(db_pool).await.unwrap();
+        embed.log_ping(db_pool).await.unwrap();
         embed
     }
 
@@ -327,7 +330,7 @@ impl FeedEmbed {
     /// Ping the provided feed, then create an embed with its information
     pub async fn new_from_feed(feed: &impl FeedInfo, db_pool: &PgPool) -> Self {
         let mut embed = Self::new_from_address(feed.address(), feed.is_bedrock(), db_pool).await;
-        embed.add_uptime_data(db_pool).await.unwrap();
+        embed.add_statistics(db_pool).await.unwrap();
         embed
     }
 
@@ -506,14 +509,23 @@ impl FeedEmbed {
         (&self.address.0, self.address.1)
     }
 
-    /// Log whether this ping was successful so that server uptime data can be retrieved later.
-    pub async fn log_uptime_data(&self, db_pool: &PgPool) -> sqlx::Result<()> {
-        UptimeData::update(self.address_ref(), self.bedrock, self.is_online(), db_pool).await
+    /// Log information about this ping for statistics shown in the future.
+    pub async fn log_ping(&self, db_pool: &PgPool) -> sqlx::Result<()> {
+        let data = ServerPing {
+            is_online: self.is_online(),
+            players_online: match &self.variant {
+                FeedEmbedVariant::Ok(ping, _) => ping.players.as_ref().map(|p| p.online),
+                _ => None,
+            }
+            .unwrap_or(0),
+        };
+        HistoricalData::update(self.address_ref(), self.bedrock, data, db_pool).await
     }
 
-    /// Retrieve uptime data for this server and display it in the embed.
-    pub async fn add_uptime_data(&mut self, db_pool: &PgPool) -> sqlx::Result<()> {
-        let data = UptimeData::for_server(self.address_ref(), self.is_bedrock(), db_pool).await?;
+    /// Retrieve statistics for this server and display them in the embed.
+    pub async fn add_statistics(&mut self, db_pool: &PgPool) -> sqlx::Result<()> {
+        let data =
+            HistoricalData::for_server(self.address_ref(), self.is_bedrock(), db_pool).await?;
         self.uptime_data = Some(data);
         Ok(())
     }

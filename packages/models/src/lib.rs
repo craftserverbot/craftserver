@@ -5,7 +5,7 @@ use async_trait::async_trait;
 pub mod api;
 pub mod feeds;
 pub mod guild;
-pub mod uptime;
+pub mod history;
 
 #[async_trait]
 pub trait GuildItemModel: IdModel {

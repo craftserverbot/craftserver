@@ -116,7 +116,7 @@ impl Subcommand for FeedCreateSidebarFeedCommand {
 
         let mut embed =
             FeedEmbed::new_from_address_str(&address_string, bedrock, &self.bot.db_pool).await;
-        embed.add_uptime_data(&self.bot.db_pool).await.unwrap();
+        embed.add_statistics(&self.bot.db_pool).await.unwrap();
         let channel_name = component.display(&embed);
 
         let interaction = interaction.clone();

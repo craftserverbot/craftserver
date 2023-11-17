@@ -15,7 +15,7 @@ use crate::utils::{
 };
 use craftserver_models::{
     feeds::{generic::Feed, AddressPortModel},
-    uptime::UptimeData,
+    history::HistoricalData,
     IdModel,
 };
 use futures::TryStreamExt;
@@ -56,7 +56,7 @@ impl FeedsService {
         db_pool: &PgPool,
     ) -> sqlx::Result<()> {
         let mut embed = FeedEmbed::new_from_address(address.clone(), bedrock, db_pool).await;
-        embed.add_uptime_data(db_pool).await?;
+        embed.add_statistics(db_pool).await?;
         let embed = Arc::new(embed);
 
         let mut feeds = Feed::all_with_address(bedrock, address, db_pool);
@@ -95,7 +95,7 @@ impl FeedsService {
     async fn dispatch_all_feeds(http: Arc<Http>, db_pool: &PgPool) -> sqlx::Result<()> {
         Self::dispatch_feeds_of_type(true, http.clone(), db_pool).await?;
         Self::dispatch_feeds_of_type(false, http.clone(), db_pool).await?;
-        UptimeData::clean_old_data(db_pool).await?;
+        HistoricalData::clean_old_data(db_pool).await?;
         Ok(())
     }
 }

@@ -86,7 +86,7 @@ impl Subcommand for FeedCreateEditFeedCommand {
 
         let mut embed =
             FeedEmbed::new_from_address_str(address_str, bedrock, &self.bot.db_pool).await;
-        embed.add_uptime_data(&self.bot.db_pool).await.unwrap();
+        embed.add_statistics(&self.bot.db_pool).await.unwrap();
         let Ok(message) = embed.message(&ctx.http, channel_id).await else {
             return Some(format!("Couldn't send a message in <#{channel_id_number}>. Check my permissions and try again.").into());
         };
