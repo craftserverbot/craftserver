@@ -48,9 +48,11 @@ pub fn create_command_options(options: &[CommandDataOption]) -> CommandOptions {
 //pub const INVALID_REQUEST: &str = "failed: invalid request";
 pub const DEBUG_MODE_ONLY: &str = "failed: this command can only be run in debug mode";
 pub const INTERNAL_ERROR: &str = indoc! {"
-    Oops - There was a problem while running this command and we've logged some extra data so we can investigate what happened. We kindly ask that you take a few minutes to:
+    Oops - There was a problem while running this command. \
+    We've logged some extra data so we can investigate what happened. \
+    In the meantime, we kindly ask that you take a few minutes to:
     1. join our support server using the link below and
-    2. tell us about what you were doing when this happened.
+    2. tell us what you were doing when this happened.
 "};
 pub const INVALID_AUTOCOMPLETION: &str =
     ":thinking: Please select an option using the autocomplete menu";
