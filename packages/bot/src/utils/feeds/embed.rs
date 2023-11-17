@@ -44,6 +44,7 @@ use serenity::{
 };
 use server_mappings::get_pretty_name;
 use sqlx::PgPool;
+use tokio::task::LocalSet;
 use unindent::unindent;
 
 use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PING_TIMEOUT};
@@ -302,16 +303,18 @@ impl FeedEmbed {
             let address = parse_address(server, bedrock);
             Self::new_from_address(address, bedrock, db_pool).await
         } else {
-            let ping = |bedrock: bool| async move {
-                Self::new_from_address(parse_address(server, bedrock), bedrock, db_pool).await
+            let ping = |bedrock: bool| {
+                let address = parse_address(server, bedrock);
+                let db_pool = db_pool.clone();
+                async move { Self::new_from_address(address, bedrock, &db_pool).await }
             };
-            let java = ping(false);
-            let bedrock = ping(true);
-            let java = java.await;
+            let bedrock = tokio::spawn(ping(true));
+            let java = ping(false).await;
             if java.is_online() {
+                bedrock.abort();
                 java
             } else {
-                let bedrock = bedrock.await;
+                let bedrock = bedrock.await.unwrap();
                 if bedrock.is_online() {
                     bedrock
                 } else {
