@@ -9,18 +9,16 @@ use skia_safe::{
     paint::Style,
     surfaces,
     textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle},
-    Canvas, Color, EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob, TileMode,
-    Typeface,
+    Canvas, Color, Data, EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob,
+    TileMode, Typeface,
 };
 
 const WIDTH: i32 = 1000;
 const HEIGHT: i32 = 500;
 
-pub fn create_card(
-    name: &str,
-    data: &HistoricalData,
-) -> Result<DynamicImage, Box<dyn std::error::Error>> {
-    let mut surface = surfaces::raster_n32_premul((WIDTH, HEIGHT))?;
+/// Returns PNG image data for a card.
+pub fn create_card(name: &str, data: &HistoricalData) -> Result<Data, Box<dyn std::error::Error>> {
+    let mut surface = surfaces::raster_n32_premul((WIDTH, HEIGHT)).expect("surface");
     surface.canvas().clear(Color::new(0xff212121));
 
     let mut border = Paint::default();
@@ -47,8 +45,10 @@ pub fn create_card(
     let image_snapshot = surface.image_snapshot();
     let mut context = surface.direct_context();
 
-    let skia_image_data = image_snapshot.encode(context.as_mut(), EncodedImageFormat::PNG, None)?;
-    DynamicImage::from_decoder(PngDecoder::new(skia_image_data.as_bytes())?)
+    let skia_image_data = image_snapshot
+        .encode(context.as_mut(), EncodedImageFormat::PNG, None)
+        .unwrap();
+    Ok(skia_image_data)
 }
 
 fn draw_template(
@@ -70,10 +70,12 @@ fn draw_template(
 
     let point = Point::new(inset + 50.0, inset + 25.0);
     let font = Font::new(
-        FontMgr::new().match_family_style("Red Hat Display", skia_safe::FontStyle::default())?,
+        FontMgr::new()
+            .match_family_style("Red Hat Display", skia_safe::FontStyle::default())
+            .unwrap(),
         60.0,
     );
-    canvas.draw_text_blob(TextBlob::new(name, &font)?, point, text);
+    canvas.draw_text_blob(TextBlob::new(name, &font).unwrap(), point, text);
     Ok(())
 }
 
@@ -118,7 +120,6 @@ fn draw_line_graph(
     // use player count to determine horizontal tick height
     let tick_width = (max_players as f64).log10().floor() as i32;
     let tick_width = 10_i32.pow(tick_width as u32);
-    println!("tick width: {}", tick_width);
     // horizontal tick lines
     for i in (0..=max_players).step_by(tick_width as usize) {
         let y = i as f32 * height_per_player;

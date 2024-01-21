@@ -581,6 +581,8 @@ dependencies = [
  "bincode",
  "cargo-lock",
  "chrono",
+ "const_format",
+ "craftserver-card",
  "craftserver-models",
  "craftserver-utils",
  "dashmap",

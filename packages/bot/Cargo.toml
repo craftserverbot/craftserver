@@ -43,6 +43,8 @@ psutil.workspace = true
 discordlist = { git = "https://github.com/craftserverbot/discordlist-rs.git" }
 topgg = { git = "https://github.com/craftserverbot/top-gg-rust.git", tag = "v1.2.0" }
 bedrock-emoji-map = { git = "https://github.com/craftserverbot/bedrock-emoji-map.git", tag = "v0.1.0" }
+const_format = "0.2.32"
+craftserver-card = { version = "0.1.0", path = "../card" }
 
 
 [build-dependencies]

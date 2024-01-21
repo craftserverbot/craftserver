@@ -1,11 +1,15 @@
 use std::{
     borrow::Cow,
+    cell::RefCell,
+    collections::HashMap,
     fmt::{Debug, Display, Write},
     hash::{Hash, Hasher},
+    sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use const_format::concatcp;
 use craftserver_models::{
     feeds::FeedInfo,
     history::{HistoricalData, ServerPing},
@@ -25,11 +29,10 @@ use nu_ansi_term::Style;
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serde_json::to_value;
-use serenity::builder::EditInteractionResponse;
 use serenity::{
     builder::{
         CreateEmbed, CreateInteractionResponseData, CreateInteractionResponseFollowup,
-        CreateMessage, EditMessage,
+        CreateMessage, EditInteractionResponse, EditMessage,
     },
     http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, CacheHttp, Http},
     json::hashmap_to_json_map,
@@ -51,7 +54,7 @@ use tokio::task::LocalSet;
 use unindent::unindent;
 
 use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PING_TIMEOUT};
-use crate::utils::{get_webhook_token, string::EscapeMarkdown};
+use crate::utils::{get_webhook_token, string::EscapeMarkdown, AttachmentTypeExt};
 
 #[derive(Debug, Clone)]
 pub enum FeedEmbedVariant {
@@ -88,21 +91,30 @@ impl Hash for FeedEmbedVariant {
 pub struct FeedEmbed {
     variant: FeedEmbedVariant,
     address: (String, u16),
-    attachment: Option<AttachmentType<'static>>,
+    attachments: Arc<RwLock<Vec<AttachmentType<'static>>>>,
     bedrock: bool,
     server_history: Option<HistoricalData>,
 }
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
-pub const THUMBNAIL_URL: &str = "attachment://favicon.png";
+pub const THUMBNAIL_FILENAME: &str = "favicon.png";
+pub const THUMBNAIL_URL: &str = concatcp!("attachment://", THUMBNAIL_FILENAME);
+pub const CARD_FILENAME: &str = "card.png";
+pub const CARD_URL: &str = concatcp!("attachment://", CARD_FILENAME);
 
 impl FeedEmbed {
     pub fn new(
         address: (String, u16),
         response: Result<(JavaServerInfo, Duration), PingError>,
     ) -> Self {
+        let mut attachments = vec![];
         let variant = match response {
-            Ok((ping, latency)) => FeedEmbedVariant::Ok(ping, latency),
+            Ok((ping, latency)) => {
+                if let Some(favicon) = ping.favicon.clone().and_then(parse_favicon) {
+                    attachments.push(favicon);
+                }
+                FeedEmbedVariant::Ok(ping, latency)
+            }
             Err(PingError::Parse { source, .. }) => FeedEmbedVariant::ParseErr(
                 std::env::var("DEBUG").is_ok().then(|| source.to_string()),
             ),
@@ -110,10 +122,7 @@ impl FeedEmbed {
         };
         Self {
             address,
-            attachment: match &variant {
-                FeedEmbedVariant::Ok(ping, _) => ping.favicon.clone().and_then(parse_favicon),
-                _ => None,
-            },
+            attachments: Arc::new(RwLock::new(attachments)),
             variant,
             bedrock: false,
             server_history: None,
@@ -126,7 +135,7 @@ impl FeedEmbed {
     ) -> Self {
         Self {
             address,
-            attachment: None,
+            attachments: Arc::default(),
             variant: match response {
                 Ok((ping, latency)) => {
                     let mut ping = JavaServerInfo::from(ping);
@@ -181,7 +190,8 @@ impl FeedEmbed {
             primary_embed.footer(|footer| footer.text(footer_text));
         }
 
-        primary_embed.title(pretty_name.unwrap_or(&address_string));
+        let server_name = pretty_name.unwrap_or(&address_string);
+        primary_embed.title(server_name);
 
         match &self.variant {
             FeedEmbedVariant::Ok(ping, _) => {
@@ -227,7 +237,13 @@ impl FeedEmbed {
                     }
                 }
 
-                if self.attachment.is_some() {
+                if self
+                    .attachments
+                    .read()
+                    .unwrap()
+                    .iter()
+                    .any(|a| a.filename() == Some(THUMBNAIL_FILENAME))
+                {
                     primary_embed.thumbnail(THUMBNAIL_URL);
                 }
 
@@ -273,13 +289,21 @@ impl FeedEmbed {
         let mut embeds = vec![primary_embed];
 
         if let Some(history) = &self.server_history {
-            embeds.push(Self::create_history_embed(history));
+            embeds.push(Self::create_history_embed(
+                server_name,
+                history,
+                &self.attachments,
+            ));
         }
 
         embeds
     }
 
-    fn create_history_embed(history: &HistoricalData) -> CreateEmbed {
+    fn create_history_embed(
+        server_name: &str,
+        history: &HistoricalData,
+        attachments: &RwLock<Vec<AttachmentType<'static>>>,
+    ) -> CreateEmbed {
         let mut embed = CreateEmbed::default();
         embed.title("Week in Summary");
         let uptime = (history.uptime_percent() * 100.0).round();
@@ -290,6 +314,27 @@ impl FeedEmbed {
             PlayerCount::format_number(avg_players),
             true,
         );
+        let mut attachments = attachments.write().unwrap();
+        if attachments
+            .iter()
+            .any(|a| a.filename() == Some(CARD_FILENAME))
+        {
+            eprintln!("Card creation already finished");
+            embed.attachment(CARD_FILENAME);
+        } else {
+            match craftserver_card::create_card(server_name, history) {
+                Ok(image) => {
+                    eprintln!("Card creation success");
+                    let attachment = AttachmentType::Bytes {
+                        data: Cow::Owned(image.as_bytes().to_owned()),
+                        filename: CARD_FILENAME.to_string(),
+                    };
+                    attachments.push(attachment);
+                    embed.attachment(CARD_FILENAME);
+                }
+                Err(err) => eprintln!("Card creation failed: {err}"),
+            }
+        }
         embed
     }
 
@@ -358,7 +403,7 @@ impl FeedEmbed {
                 response
                     .kind(InteractionResponseType::ChannelMessageWithSource)
                     .interaction_response_data(move |message| {
-                        if let Some(image) = &self.attachment {
+                        for image in &*self.attachments.read().unwrap() {
                             message.add_file(image.clone());
                         }
 
@@ -379,11 +424,11 @@ impl FeedEmbed {
     ) -> serenity::Result<Message> {
         interaction
             .create_followup_message(http, |message| {
-                if let Some(image) = &self.attachment {
+                message.add_embeds(self.create_embeds());
+                for image in &*self.attachments.read().unwrap() {
                     message.add_file(image.clone());
                 }
 
-                message.add_embeds(self.create_embeds());
                 extra(message);
                 message
             })
@@ -410,10 +455,9 @@ impl FeedEmbed {
         message
             .edit(ctx, |msg| {
                 msg.set_embeds(embeds);
-                if let Some(image) = &self.attachment {
+                msg.remove_all_attachments();
+                for image in &*self.attachments.read().unwrap() {
                     msg.attachment(image.clone());
-                } else {
-                    msg.remove_all_attachments();
                 }
                 msg
             })
@@ -430,11 +474,11 @@ impl FeedEmbed {
     ) -> serenity::Result<Message> {
         channel_id
             .send_message(http, |mut message| {
-                if let Some(image) = &self.attachment {
+                message.add_embeds(self.create_embeds());
+                for image in &*self.attachments.read().unwrap() {
                     message = message.add_file(image.clone());
                 }
-
-                message.add_embeds(self.create_embeds())
+                message
             })
             .await
     }
@@ -451,11 +495,11 @@ impl FeedEmbed {
         let token = get_webhook_token_if_missing(&http, webhook_id, token).await?;
 
         send_webhook(http, webhook_id, &token, |mut message| {
-            if let Some(image) = &self.attachment {
+            message.add_embeds(self.create_embeds());
+            for image in &*self.attachments.read().unwrap() {
                 message = message.add_file(image.clone());
             }
-
-            message.add_embeds(self.create_embeds())
+            message
         })
         .await
     }
@@ -468,11 +512,12 @@ impl FeedEmbed {
     ) -> serenity::Result<Message> {
         channel_id
             .edit_message(http, message_id, |mut message| {
+                message.add_embeds(self.create_embeds());
                 message.remove_all_attachments();
-                if let Some(image) = &self.attachment {
+                for image in &*self.attachments.read().unwrap() {
                     message = message.attachment(image.clone());
                 }
-                message.add_embeds(self.create_embeds())
+                message
             })
             .await
     }
@@ -487,11 +532,12 @@ impl FeedEmbed {
         let token = get_webhook_token_if_missing(&http, webhook_id, token).await?;
 
         edit_webhook(http, webhook_id, &token, message_id, |mut message| {
-            if let Some(image) = &self.attachment {
-                message.remove_all_attachments();
+            message.add_embeds(self.create_embeds());
+            message.remove_all_attachments();
+            for image in &*self.attachments.read().unwrap() {
                 message = message.attachment(image.clone());
             }
-            message.add_embeds(self.create_embeds())
+            message
         })
         .await
     }
@@ -547,7 +593,7 @@ fn parse_favicon(favicon: String) -> Option<AttachmentType<'static>> {
     let data = BASE64.decode(image_url).ok()?;
     Some(AttachmentType::Bytes {
         data: Cow::Owned(data),
-        filename: "favicon.png".to_string(),
+        filename: THUMBNAIL_FILENAME.to_string(),
     })
 }
 

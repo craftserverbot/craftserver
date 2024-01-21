@@ -3,7 +3,11 @@ use std::{env, str::FromStr, sync::OnceLock};
 use craftserver_utils::{AsI64, AsU64};
 use dashmap::DashMap;
 use serde_json::Value;
-use serenity::{builder::CreateComponents, http::Http, model::prelude::component::ButtonStyle};
+use serenity::{
+    builder::CreateComponents,
+    http::Http,
+    model::{channel::AttachmentType, prelude::component::ButtonStyle},
+};
 
 pub mod feeds;
 pub mod string;
@@ -257,5 +261,19 @@ pub trait CommandOptionsExt<'a> {
 impl<'a> CommandOptionsExt<'a> for CommandOptions<'a> {
     fn get_value(&self, name: &str) -> Option<&Value> {
         self.get(name).and_then(|option| option.value.as_ref())
+    }
+}
+
+pub trait AttachmentTypeExt<'a> {
+    fn filename(&'a self) -> Option<&'a str>;
+}
+
+impl<'a> AttachmentTypeExt<'a> for AttachmentType<'a> {
+    fn filename(&'a self) -> Option<&'a str> {
+        match self {
+            AttachmentType::Bytes { filename, .. } => Some(filename.as_ref()),
+            AttachmentType::File { filename, .. } => Some(filename.as_ref()),
+            _ => None,
+        }
     }
 }

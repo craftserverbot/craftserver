@@ -64,7 +64,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
         ]),
     };
-    let image = create_card("Hypixel", &example_data);
+    let image_data = create_card("Hypixel", &example_data)?;
+    let image = DynamicImage::from_decoder(PngDecoder::new(image_data.as_bytes())?)?;
 
     // Create a window with default options and display the image.
     let opts = WindowOptions {
