@@ -1,0 +1,13 @@
+[package]
+name = "craftserver-card"
+version = "0.1.0"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+chrono.workspace = true
+craftserver-models = { path = "../models" }
+image = "0.24.8"
+show-image = { version = "0.13.1", features = ["image"] }
+skia-safe = { version = "0.70.0", features = ["textlayout"] }
