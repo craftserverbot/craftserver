@@ -10,7 +10,7 @@ use skia_safe::{
     surfaces,
     textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle},
     Canvas, Color, Data, EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob,
-    TileMode, Typeface,
+    TileMode, Typeface, HSV,
 };
 
 const WIDTH: i32 = 1000;
@@ -130,10 +130,24 @@ fn draw_line_graph(
         );
     }
 
+    // pick primary color - red for 0% uptime, green for 100% uptime
+
+    let uptime = data.online_samples as f32 / data.pings.len() as f32;
+    let hsv = HSV {
+        h: 120.0 * uptime,
+        s: 1.0,
+        v: 1.0,
+    };
+    let line_color = hsv.to_color(255);
+    let mut line_paint = border.clone();
+    line_paint.set_color(line_color);
+    let gradient_color = hsv.to_color(100);
+    let transparent_gradient_color = hsv.to_color(0);
+
     for (i, ping) in data.pings.iter().enumerate() {
         let x = i as f32 * width_per_point;
         let y = ping.players as f32 * height_per_player;
-        points.push(Point::new(x + INSET_X as f32, y + INSET_Y as f32));
+        points.push(Point::new(x + INSET_X, y + INSET_Y));
     }
     let mut path = Path::new();
     path.move_to(points[0]);
@@ -141,9 +155,9 @@ fn draw_line_graph(
         path.line_to(point);
         let mut circle = Path::new();
         circle.add_circle(point, 5.0, None);
-        canvas.draw_path(&circle, border);
+        canvas.draw_path(&circle, &line_paint);
     }
-    canvas.draw_path(&path, border);
+    canvas.draw_path(&path, &line_paint);
 
     // gradient shape for fill
 
@@ -156,7 +170,7 @@ fn draw_line_graph(
                 INSET_Y + MAX_HEIGHT - (max_players as f32 * height_per_player),
             ),
         ),
-        GradientShaderColors::Colors(&[Color::new(0x004dabf7), Color::new(0x994dabf7)]),
+        GradientShaderColors::Colors(&[transparent_gradient_color, gradient_color]),
         None,
         TileMode::Clamp,
         None,

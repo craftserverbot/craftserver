@@ -19,8 +19,13 @@ const HEIGHT: i32 = 500;
 
 #[show_image::main]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = std::env::args().collect::<Vec<_>>();
+    let online_samples = args
+        .get(1)
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(10);
     let example_data = HistoricalData {
-        online_samples: 10,
+        online_samples,
         pings: Arc::new(vec![
             HistoricalPing {
                 players: 10,
