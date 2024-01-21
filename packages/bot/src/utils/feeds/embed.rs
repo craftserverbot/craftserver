@@ -1,10 +1,8 @@
 use std::{
     borrow::Cow,
-    cell::RefCell,
-    collections::HashMap,
     fmt::{Debug, Display, Write},
     hash::{Hash, Hasher},
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, RwLock},
     time::Duration,
 };
 
@@ -50,7 +48,7 @@ use serenity::{
 };
 use server_mappings::get_pretty_name;
 use sqlx::PgPool;
-use tokio::task::LocalSet;
+
 use unindent::unindent;
 
 use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PING_TIMEOUT};

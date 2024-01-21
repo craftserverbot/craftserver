@@ -16,15 +16,14 @@ use crate::utils::{
 use craftserver_models::{
     feeds::{generic::Feed, AddressPortModel},
     history::HistoricalData,
-    IdModel,
 };
 use futures::TryStreamExt;
 use serenity::{
-    http::{Http, StatusCode},
+    http::{Http},
     prelude::Context,
 };
 use snafu::{Backtrace, Snafu};
-use sqlx::{query, PgPool};
+use sqlx::{PgPool};
 use tokio::time::sleep_until;
 
 use super::Service;

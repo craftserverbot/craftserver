@@ -4,15 +4,8 @@ use chrono::{Duration, Utc};
 use craftserver_card::create_card;
 use craftserver_models::history::{HistoricalData, HistoricalPing};
 use image::{codecs::png::PngDecoder, DynamicImage};
-use show_image::{create_window, ImageInfo, ImageView, WindowOptions};
-use skia_safe::{
-    gradient_shader::GradientShaderColors,
-    paint::Style,
-    surfaces,
-    textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle},
-    Canvas, Color, EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob, TileMode,
-    Typeface,
-};
+use show_image::{create_window, WindowOptions};
+
 
 const WIDTH: i32 = 1000;
 const HEIGHT: i32 = 500;

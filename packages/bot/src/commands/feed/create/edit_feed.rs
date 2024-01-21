@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::utils::{feeds::embed::FeedEmbed, CommandOptions, CommandOptionsExt, Named};
 use async_trait::async_trait;
-use craftserver_models::feeds::edit::EditFeed;
+
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,

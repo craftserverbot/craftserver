@@ -1,16 +1,15 @@
-use std::sync::Arc;
 
-use chrono::{Duration, Utc};
-use craftserver_models::history::{HistoricalData, HistoricalPing};
-use image::{codecs::png::PngDecoder, DynamicImage};
-use show_image::{create_window, ImageInfo, ImageView, WindowOptions};
+
+
+use craftserver_models::history::{HistoricalData};
+
+
 use skia_safe::{
     gradient_shader::GradientShaderColors,
     paint::Style,
     surfaces,
-    textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle},
     Canvas, Color, Data, EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob,
-    TileMode, Typeface, HSV,
+    TileMode, HSV,
 };
 
 const WIDTH: i32 = 1000;
@@ -110,7 +109,7 @@ fn draw_line_graph(
     // vertical tick lines
     for (i, ping) in data.pings.iter().enumerate() {
         let x = i as f32 * width_per_point;
-        let y = ping.players as f32 * height_per_player;
+        let _y = ping.players as f32 * height_per_player;
         canvas.draw_line(
             Point::new(x + INSET_X, INSET_Y + MAX_HEIGHT),
             Point::new(x + INSET_X, INSET_Y + MAX_HEIGHT - 10.0),

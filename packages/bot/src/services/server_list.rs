@@ -32,9 +32,9 @@ pub struct ServerListService {
 }
 
 impl ServerListService {
-    async fn post_stats(dlist: &DiscordlistClient, topgg: &topgg::Client, guild_count: u64) {
+    async fn post_stats(dlist: &DiscordlistClient, _topgg: &topgg::Client, guild_count: u64) {
         let dlist_result = dlist.set_guild_count(guild_count).await;
-        let stats = NewStats::count_based(guild_count, None);
+        let _stats = NewStats::count_based(guild_count, None);
         // let topgg_result = topgg.post_stats(stats).await;
 
         if let Err(err) = dlist_result {
