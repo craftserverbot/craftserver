@@ -551,8 +551,9 @@ dependencies = [
 
 [[package]]
 name = "elytra-ping"
-version = "2.0.0"
-source = "git+https://github.com/craftserverbot/elytra-ping.git?tag=v2.0.0#b9aef3a5ced5e09e9665f2cc49ee788f2c0c944f"
+version = "2.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "21bd26693d3c29a062097874aaf49ca8516d872b804114cc446e2427e06a9874"
 dependencies = [
  "bytes",
  "chrono",
