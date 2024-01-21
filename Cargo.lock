@@ -2133,8 +2133,8 @@ dependencies = [
 
 [[package]]
 name = "server-mappings"
-version = "0.1.0"
-source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#c92f0af294d9fb603c39a1bf585280ccac7e6bcb"
+version = "1.0.0+2024-01-21"
+source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#0c10721fce0c283dd82da9fc837e79de15df2d1f"
 dependencies = [
  "json5",
  "phf",
