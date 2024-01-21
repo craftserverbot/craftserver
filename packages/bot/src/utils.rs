@@ -108,12 +108,8 @@ impl BotVersions {
     pub fn get() -> Self {
         Self {
             craftserver: format!("{} ({})", env!("craftserver_VERSION"), env!("GIT_REF")),
-            elytra_ping: format!(
-                "{} ({})",
-                env!("elytra-ping_VERSION"),
-                env!("elytra_ping_GIT_REF")
-            ),
-            server_mappings: server_mappings::VERSION.to_string(),
+            elytra_ping: env!("elytra-ping_VERSION").to_string(),
+            server_mappings: env!("server-mappings_VERSION").to_string(),
         }
     }
 }
