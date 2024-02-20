@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
-use craftserver_card::create_card;
+use craftserver_card::{create_card, pick_theme_color};
 use craftserver_models::history::{HistoricalData, HistoricalPing};
 use image::{codecs::png::PngDecoder, DynamicImage};
 use show_image::{create_window, WindowOptions};
-
 
 const WIDTH: i32 = 1000;
 const HEIGHT: i32 = 500;
@@ -21,48 +20,48 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         online_samples,
         pings: Arc::new(vec![
             HistoricalPing {
-                players: 10,
+                players: 35337,
                 at: Utc::now() - Duration::hours(1),
             },
             HistoricalPing {
-                players: 20,
+                players: 35325,
                 at: Utc::now() - Duration::hours(2),
             },
             HistoricalPing {
-                players: 15,
+                players: 35345,
                 at: Utc::now() - Duration::hours(3),
             },
             HistoricalPing {
-                players: 24,
+                players: 35317,
                 at: Utc::now() - Duration::hours(4),
             },
             HistoricalPing {
-                players: 30,
+                players: 35346,
                 at: Utc::now() - Duration::hours(5),
             },
             HistoricalPing {
-                players: 12,
+                players: 35310,
                 at: Utc::now() - Duration::hours(6),
             },
             HistoricalPing {
-                players: 5,
+                players: 35267,
                 at: Utc::now() - Duration::hours(7),
             },
             HistoricalPing {
-                players: 7,
+                players: 35152,
                 at: Utc::now() - Duration::hours(8),
             },
             HistoricalPing {
-                players: 6,
+                players: 35098,
                 at: Utc::now() - Duration::hours(9),
             },
             HistoricalPing {
-                players: 8,
+                players: 35096,
                 at: Utc::now() - Duration::hours(10),
             },
         ]),
     };
-    let image_data = create_card("Hypixel", &example_data)?;
+    let image_data = create_card("Hypixel", &example_data, &pick_theme_color(&example_data))?;
     let image = DynamicImage::from_decoder(PngDecoder::new(image_data.as_bytes())?)?;
 
     // Create a window with default options and display the image.

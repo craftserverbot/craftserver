@@ -1,22 +1,19 @@
-
-
-
-use craftserver_models::history::{HistoricalData};
-
-
+use craftserver_models::history::HistoricalData;
 use skia_safe::{
-    gradient_shader::GradientShaderColors,
-    paint::Style,
-    surfaces,
-    Canvas, Color, Data, EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob,
-    TileMode, HSV,
+    gradient_shader::GradientShaderColors, paint::Style, surfaces, Canvas, Color, Data,
+    EncodedImageFormat, Font, FontMgr, Paint, Path, Point, Rect, TextBlob, TileMode, HSV,
 };
 
 const WIDTH: i32 = 1000;
 const HEIGHT: i32 = 500;
 
 /// Returns PNG image data for a card.
-pub fn create_card(name: &str, data: &HistoricalData) -> Result<Data, Box<dyn std::error::Error>> {
+pub fn create_card(
+    name: &str,
+    data: &HistoricalData,
+    theme_color: &Color,
+) -> Result<Data, Box<dyn std::error::Error>> {
+    eprintln!("Creating card for {}: {data:#?}", name);
     let mut surface = surfaces::raster_n32_premul((WIDTH, HEIGHT)).expect("surface");
     surface.canvas().clear(Color::new(0xff212121));
 
@@ -38,8 +35,23 @@ pub fn create_card(name: &str, data: &HistoricalData) -> Result<Data, Box<dyn st
     tick_line.set_stroke_width(0.5);
     tick_line.set_color(Color::new(0xff383838));
 
-    draw_template(surface.canvas(), &border, &bg, &text, name);
-    draw_line_graph(surface.canvas(), &border, &baseline, &tick_line, data);
+    let font = Font::new(
+        FontMgr::new()
+            .match_family_style("Red Hat Display", skia_safe::FontStyle::default())
+            .unwrap(),
+        60.0,
+    );
+
+    draw_template(surface.canvas(), &border, &bg, &text, &font, name);
+    draw_line_graph(
+        surface.canvas(),
+        &border,
+        &baseline,
+        &tick_line,
+        &font,
+        theme_color,
+        data,
+    );
 
     let image_snapshot = surface.image_snapshot();
     let mut context = surface.direct_context();
@@ -55,6 +67,7 @@ fn draw_template(
     border: &Paint,
     bg: &Paint,
     text: &Paint,
+    font: &Font,
     name: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let inset = 25.0;
@@ -68,12 +81,6 @@ fn draw_template(
     canvas.draw_round_rect(rect, 50.0, 50.0, border);
 
     let point = Point::new(inset + 50.0, inset + 25.0);
-    let font = Font::new(
-        FontMgr::new()
-            .match_family_style("Red Hat Display", skia_safe::FontStyle::default())
-            .unwrap(),
-        60.0,
-    );
     canvas.draw_text_blob(TextBlob::new(name, &font).unwrap(), point, text);
     Ok(())
 }
@@ -83,6 +90,8 @@ fn draw_line_graph(
     border: &Paint,
     baseline: &Paint,
     tick_line: &Paint,
+    font: &Font,
+    theme_color: &Color,
     data: &HistoricalData,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut points = Vec::new();
@@ -119,7 +128,7 @@ fn draw_line_graph(
     // use player count to determine horizontal tick height
     let tick_width = (max_players as f64).log10().floor() as i32;
     let tick_width = 10_i32.pow(tick_width as u32);
-    // horizontal tick lines
+    // horizontal tick lines and labels to show scale
     for i in (0..=max_players).step_by(tick_width as usize) {
         let y = i as f32 * height_per_player;
         canvas.draw_line(
@@ -127,26 +136,29 @@ fn draw_line_graph(
             Point::new(INSET_X + MAX_WIDTH, INSET_Y + MAX_HEIGHT - y),
             tick_line,
         );
+        let mut text_paint = Paint::default();
+        text_paint.set_color(Color::DARK_GRAY);
+        text_paint.set_anti_alias(true);
+        text_paint.set_style(Style::Fill);
+        let mut label_font = font.clone();
+        label_font.set_size(30.0);
+        let text_blob = TextBlob::new(&i.to_string(), &label_font).unwrap();
+        canvas.draw_text_blob(
+            text_blob,
+            Point::new(INSET_X + 5.0, INSET_Y + MAX_HEIGHT - y + 30.0),
+            &text_paint,
+        );
     }
 
-    // pick primary color - red for 0% uptime, green for 100% uptime
-
-    let uptime = data.online_samples as f32 / data.pings.len() as f32;
-    let hsv = HSV {
-        h: 120.0 * uptime,
-        s: 1.0,
-        v: 1.0,
-    };
-    let line_color = hsv.to_color(255);
     let mut line_paint = border.clone();
-    line_paint.set_color(line_color);
-    let gradient_color = hsv.to_color(100);
-    let transparent_gradient_color = hsv.to_color(0);
+    line_paint.set_color(*theme_color);
+    let gradient_color = theme_color.with_a(100);
+    let transparent_gradient_color = theme_color.with_a(0);
 
     for (i, ping) in data.pings.iter().enumerate() {
         let x = i as f32 * width_per_point;
         let y = ping.players as f32 * height_per_player;
-        points.push(Point::new(x + INSET_X, y + INSET_Y));
+        points.push(Point::new(x + INSET_X, HEIGHT as f32 - (y + INSET_Y)));
     }
     let mut path = Path::new();
     path.move_to(points[0]);
@@ -183,4 +195,15 @@ fn draw_line_graph(
     path.close();
     canvas.draw_path(&path, &gradient);
     Ok(())
+}
+
+/// pick primary color - red for 0% uptime, green for 100% uptime
+pub fn pick_theme_color(data: &HistoricalData) -> Color {
+    let uptime = data.online_samples as f32 / data.pings.len() as f32;
+    let hsv = HSV {
+        h: 120.0 * uptime,
+        s: 1.0,
+        v: 1.0,
+    };
+    hsv.to_color(255)
 }

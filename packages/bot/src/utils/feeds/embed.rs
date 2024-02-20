@@ -8,6 +8,7 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use const_format::concatcp;
+use craftserver_card::pick_theme_color;
 use craftserver_models::{
     feeds::FeedInfo,
     history::{HistoricalData, ServerPing},
@@ -48,7 +49,6 @@ use serenity::{
 };
 use server_mappings::get_pretty_name;
 use sqlx::PgPool;
-
 use unindent::unindent;
 
 use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PING_TIMEOUT};
@@ -312,6 +312,13 @@ impl FeedEmbed {
             PlayerCount::format_number(avg_players),
             true,
         );
+        let theme_color = pick_theme_color(history);
+        let theme_color_rgb = theme_color.to_rgb();
+        embed.color(Color::from_rgb(
+            theme_color_rgb.r,
+            theme_color_rgb.g,
+            theme_color_rgb.b,
+        ));
         let mut attachments = attachments.write().unwrap();
         if attachments
             .iter()
@@ -320,7 +327,7 @@ impl FeedEmbed {
             eprintln!("Card creation already finished");
             embed.attachment(CARD_FILENAME);
         } else {
-            match craftserver_card::create_card(server_name, history) {
+            match craftserver_card::create_card(server_name, history, &theme_color) {
                 Ok(image) => {
                     eprintln!("Card creation success");
                     let attachment = AttachmentType::Bytes {
