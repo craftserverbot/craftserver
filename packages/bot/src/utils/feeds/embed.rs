@@ -14,7 +14,9 @@ use elytra_ping::{
         fancy_string::{FancyText, FancyTextComponent},
         ServerDescription,
     },
-    ping_or_timeout, JavaServerInfo, PingError,
+    ping_or_timeout,
+    protocol::ProtocolError,
+    JavaServerInfo, PingError,
 };
 use indoc::indoc;
 use lazy_static::lazy_static;
@@ -22,11 +24,10 @@ use nu_ansi_term::Style;
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serde_json::to_value;
-use serenity::builder::EditInteractionResponse;
 use serenity::{
     builder::{
         CreateEmbed, CreateInteractionResponseData, CreateInteractionResponseFollowup,
-        CreateMessage, EditMessage,
+        CreateMessage, EditInteractionResponse, EditMessage,
     },
     http::{multipart::Multipart, request::RequestBuilder, routing::RouteInfo, CacheHttp, Http},
     json::hashmap_to_json_map,
@@ -97,7 +98,10 @@ impl FeedEmbed {
     ) -> Self {
         let variant = match response {
             Ok((ping, latency)) => FeedEmbedVariant::Ok(ping, latency),
-            Err(PingError::Parse { source, .. }) => FeedEmbedVariant::ParseErr(
+            Err(PingError::Protocol {
+                source: ProtocolError::JsonParse { source, .. },
+                ..
+            }) => FeedEmbedVariant::ParseErr(
                 std::env::var("DEBUG").is_ok().then(|| source.to_string()),
             ),
             Err(_) => FeedEmbedVariant::Err,

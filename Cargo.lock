@@ -334,7 +334,7 @@ dependencies = [
  "serde_json",
  "serenity",
  "server-mappings",
- "snafu",
+ "snafu 0.7.5",
  "sqlx",
  "strum",
  "strum_macros",
@@ -358,7 +358,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_qs",
- "snafu",
+ "snafu 0.7.5",
  "sqlx",
  "strum",
  "strum_macros",
@@ -525,7 +525,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "snafu",
+ "snafu 0.7.5",
 ]
 
 [[package]]
@@ -551,9 +551,9 @@ dependencies = [
 
 [[package]]
 name = "elytra-ping"
-version = "2.0.3"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21bd26693d3c29a062097874aaf49ca8516d872b804114cc446e2427e06a9874"
+checksum = "ac2717b0730801a7b0590359247ace6fc0702a5ae9d4d02dc18981d0df629958"
 dependencies = [
  "bytes",
  "chrono",
@@ -561,7 +561,7 @@ dependencies = [
  "rand",
  "serde",
  "serde_json",
- "snafu",
+ "snafu 0.8.1",
  "tokio",
  "tracing",
  "trust-dns-resolver",
@@ -2222,9 +2222,18 @@ version = "0.7.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4de37ad025c587a29e8f3f5605c00f70b98715ef90b9061a815b9e59e9042d6"
 dependencies = [
- "backtrace",
  "doc-comment",
- "snafu-derive",
+ "snafu-derive 0.7.5",
+]
+
+[[package]]
+name = "snafu"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ed22871b3fe6eff9f1b48f6cbd54149ff8e9acd740dea9146092435f9c43bd3"
+dependencies = [
+ "backtrace",
+ "snafu-derive 0.8.1",
 ]
 
 [[package]]
@@ -2237,6 +2246,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 1.0.109",
+]
+
+[[package]]
+name = "snafu-derive"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4651148226ec36010993fcba6c3381552e8463e9f3e337b75af202b0688b5274"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.29",
 ]
 
 [[package]]
