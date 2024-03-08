@@ -1,7 +1,8 @@
 use std::{
     env,
     error::Error,
-    fmt::Debug,
+    fmt::{Debug, Display},
+    panic::AssertUnwindSafe,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -9,15 +10,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::utils::Named;
-
 use discordlist::DiscordlistClient;
+use futures::FutureExt;
 use serenity::prelude::Context;
 use snafu::{Backtrace, Snafu};
 use tokio::time::sleep_until;
 use topgg::NewStats;
 
 use super::Service;
+use crate::utils::Named;
 
 #[derive(Debug, Snafu)]
 #[snafu(display("Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database."))]
@@ -100,8 +101,13 @@ impl Service for ServerListService {
                 if let Some(tick_duration) = tick_duration {
                     next_tick += tick_duration;
 
-                    Self::post_stats(&dlist_client, &topgg_client, cache.guild_count() as u64)
-                        .await;
+                    _ = AssertUnwindSafe(Self::post_stats(
+                        &dlist_client,
+                        &topgg_client,
+                        cache.guild_count() as u64,
+                    ))
+                    .catch_unwind()
+                    .await;
                 } else {
                     eprintln!(
                         "error: invalid GUILD_UPDATE_INTERVAL, shutting down guild count worker"
