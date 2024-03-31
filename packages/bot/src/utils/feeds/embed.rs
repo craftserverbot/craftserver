@@ -1,5 +1,6 @@
 use std::{
     borrow::Cow,
+    env,
     fmt::{Debug, Display, Write},
     hash::{Hash, Hasher},
     time::Duration,
@@ -10,17 +11,14 @@ use craftserver_models::feeds::FeedInfo;
 use craftserver_utils::AsI64;
 use elytra_ping::{
     bedrock::{BedrockPingError, BedrockServerInfo},
-    parse::{
-        fancy_string::{FancyText, FancyTextComponent},
-        ServerDescription,
-    },
+    parse::FancyText,
     ping_or_timeout,
     protocol::ProtocolError,
     JavaServerInfo, PingError,
 };
 use indoc::indoc;
 use lazy_static::lazy_static;
-use nu_ansi_term::Style;
+use nu_ansi_term::{Rgb, Style};
 use phf::phf_map;
 use regex::{Captures, Regex};
 use serde_json::to_value;
@@ -50,30 +48,47 @@ use super::{BEDROCK_PORT, BEDROCK_RETRIES, BEDROCK_RETRY_TIMEOUT, JAVA_PORT, PIN
 use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 
 #[derive(Debug, Clone)]
-pub enum FeedEmbedVariant {
-    Ok(JavaServerInfo, Duration),
+pub enum PingResults {
+    Ok {
+        server_info: JavaServerInfo,
+        latency: Duration,
+        rendered_description: String,
+    },
     ParseErr(Option<String>),
     Err,
 }
 
 // this hash impl is used by standard feeds to determine if
 // it's neccesary to send a new message after pinging a server
-impl Hash for FeedEmbedVariant {
+impl Hash for PingResults {
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self {
-            FeedEmbedVariant::Ok(ping, _) => {
+            PingResults::Ok { server_info, .. } => {
                 state.write_u8(0);
-                ping.hash(state);
-                // we don't hash the latency since it's not
-                // worth invalidatiing the old message over
+                server_info.hash(state);
+                // we don't hash the latency or generated content since it's not
+                // worth invalidating the old message over
             }
-            FeedEmbedVariant::ParseErr(source) => {
+            PingResults::ParseErr(source) => {
                 state.write_u8(1);
                 source.hash(state);
             }
-            FeedEmbedVariant::Err => {
+            PingResults::Err => {
                 state.write_u8(2);
             }
+        }
+    }
+}
+
+impl From<(JavaServerInfo, Duration)> for PingResults {
+    fn from((server_info, latency): (JavaServerInfo, Duration)) -> Self {
+        PingResults::Ok {
+            rendered_description: unindent(&format_ansi_code_block(
+                server_info.description.clone().into(),
+            ))
+            .escape_codeblock(),
+            server_info,
+            latency,
         }
     }
 }
@@ -82,7 +97,7 @@ impl Hash for FeedEmbedVariant {
 /// Use one of the various methods to send it in a certain context.
 #[derive(Debug, Clone)]
 pub struct FeedEmbed {
-    pub variant: FeedEmbedVariant,
+    pub results: PingResults,
     pub address: (String, u16),
     pub attachment: Option<AttachmentType<'static>>,
     pub bedrock: bool,
@@ -97,22 +112,22 @@ impl FeedEmbed {
         response: Result<(JavaServerInfo, Duration), PingError>,
     ) -> Self {
         let variant = match response {
-            Ok((ping, latency)) => FeedEmbedVariant::Ok(ping, latency),
+            Ok(ping_results) => ping_results.into(),
             Err(PingError::Protocol {
                 source: ProtocolError::JsonParse { source, .. },
                 ..
-            }) => FeedEmbedVariant::ParseErr(
-                std::env::var("DEBUG").is_ok().then(|| source.to_string()),
-            ),
-            Err(_) => FeedEmbedVariant::Err,
+            }) => PingResults::ParseErr(std::env::var("DEBUG").is_ok().then(|| source.to_string())),
+            Err(_) => PingResults::Err,
         };
         Self {
             address,
             attachment: match &variant {
-                FeedEmbedVariant::Ok(ping, _) => ping.favicon.clone().and_then(parse_favicon),
+                PingResults::Ok { server_info, .. } => {
+                    server_info.favicon.clone().and_then(parse_favicon)
+                }
                 _ => None,
             },
-            variant,
+            results: variant,
             bedrock: false,
         }
     }
@@ -124,15 +139,18 @@ impl FeedEmbed {
         Self {
             address,
             attachment: None,
-            variant: match response {
-                Ok((ping, latency)) => {
-                    let mut ping = JavaServerInfo::from(ping);
-                    ping.description.text =
-                        bedrock_emoji_map::replace_emojis(&ping.description.text);
-                    FeedEmbedVariant::Ok(ping, latency)
+            results: match response {
+                Ok((server_info, latency)) => {
+                    let mut server_info = JavaServerInfo::from(server_info);
+                    // TODO: iterate over description elements
+                    // ping.description.text = ping
+                    //     .description
+                    //     .text
+                    //     .map(|t| bedrock_emoji_map::replace_emojis(&t));
+                    PingResults::from((server_info, latency))
                 }
-                Err(BedrockPingError::ServerInfoParse { .. }) => FeedEmbedVariant::ParseErr(None),
-                Err(_) => FeedEmbedVariant::Err,
+                Err(BedrockPingError::ServerInfoParse { .. }) => PingResults::ParseErr(None),
+                Err(_) => PingResults::Err,
             },
             bedrock: true,
         }
@@ -163,8 +181,8 @@ impl FeedEmbed {
                 footer_components.push(&*address_string);
             }
 
-            let latency_ms: Option<String> = match &self.variant {
-                FeedEmbedVariant::Ok(_, latency) => {
+            let latency_ms: Option<String> = match &self.results {
+                PingResults::Ok { latency, .. } => {
                     Some(format!("Latency: {}ms", latency.as_millis()))
                 }
                 _ => None,
@@ -180,11 +198,15 @@ impl FeedEmbed {
 
             embed.title(pretty_name.unwrap_or(&address_string));
 
-            match &self.variant {
-                FeedEmbedVariant::Ok(ping, _) => {
+            match &self.results {
+                PingResults::Ok {
+                    server_info,
+                    rendered_description,
+                    ..
+                } => {
                     embed.color(Color::KERBAL);
 
-                    if let Some(players) = &ping.players {
+                    if let Some(players) = &server_info.players {
                         let fraction = PlayerCount(players.online, players.max).to_string();
                         let mut use_short_format = true;
 
@@ -204,8 +226,7 @@ impl FeedEmbed {
                                 // make it clear to the user that these are not the only players online
                                 if sample_size < players.online as usize {
                                     let remaining = players.online as usize - sample_size;
-                                    write!(rendered, "\n\x1b[0m... and {remaining} more ...",)
-                                        .unwrap();
+                                    write!(rendered, "\n\x1b[0m… and {remaining} more …",).unwrap();
                                 }
 
                                 embed.field(
@@ -229,21 +250,18 @@ impl FeedEmbed {
                         embed.thumbnail(THUMBNAIL_URL);
                     }
 
-                    if let Some(version) = &ping.version {
+                    if let Some(version) = &server_info.version {
                         embed.field("Version", version.name.escape_md(), false);
                     }
-
-                    let rendered_description =
-                        unindent(&format_server_description(&ping.description)).escape_codeblock();
                     embed.description(
                         MessageBuilder::new().push_codeblock(rendered_description, Some("ansi")),
                     );
                 }
-                FeedEmbedVariant::ParseErr(source) => {
+                PingResults::ParseErr(source) => {
                     embed.color(Color::GOLD);
                     embed.field(
                         "Note",
-                        "The server appears to be online, but is incompatible with CraftServer.",
+                        "The server appears to be online, but is incompatible with CraftServer. Please use the `/bot-info` command to join the support server and report this issue.",
                         false,
                     );
                     embed.thumbnail(PACK_PNG_URL);
@@ -252,7 +270,7 @@ impl FeedEmbed {
                         embed.field("Debug Details", source, false);
                     }
                 }
-                FeedEmbedVariant::Err => {
+                PingResults::Err => {
                     embed.color(Color::DARK_RED);
                     embed.field(
                     "Troubleshooting",
@@ -505,51 +523,113 @@ fn format_legacy_text(text: String) -> String {
     text
 }
 
-fn format_server_description(description: &ServerDescription) -> String {
-    fn format_fancy_text(text: &FancyText) -> String {
-        text.0
-            .iter()
-            .map(|component| match component {
-                FancyTextComponent::PlainText { text } => text.to_owned(),
-                FancyTextComponent::ColorText { text, .. } => text.to_owned(),
-                FancyTextComponent::NestedText {
-                    bold,
-                    italic,
-                    underlined,
-                    strikethrough,
-                    obfuscated: _,
-                    extra,
-                } => {
-                    let mut text = format_fancy_text(extra);
+fn parse_color_string(color: &str) -> Option<nu_ansi_term::Color> {
+    use nu_ansi_term::Color::*;
+    match color {
+        "black" | "dark_gray" => Some(Black),
+        "dark_blue" | "blue" => Some(Blue),
+        "dark_green" | "green" => Some(Green),
+        "dark_aqua" | "aqua" => Some(Cyan),
+        "dark_red" | "red" => Some(Red),
+        "dark_purple" | "light_purple" => Some(Purple),
+        "gold" | "yellow" => Some(Yellow),
+        "gray" => Some(Default),
+        "white" => Some(White),
+        hex_code if !hex_code.is_empty() => {
+            let color = color.trim_start_matches('#');
+            let color = format!("{:0>6}", color); // pad with zeros if less than 6 digits
 
-                    if *strikethrough {
-                        text = Style::new().strikethrough().paint(text).to_string();
-                    }
+            let r = u8::from_str_radix(&color[0..2], 16).ok()?;
+            let g = u8::from_str_radix(&color[2..4], 16).ok()?;
+            let b = u8::from_str_radix(&color[4..6], 16).ok()?;
 
-                    if *underlined {
-                        text = Style::new().underline().paint(text).to_string();
-                    }
+            Some(Fixed(nearest_color(r, g, b)))
+        }
+        _ => None,
+    }
+}
 
-                    if *italic {
-                        text = Style::new().italic().paint(text).to_string();
-                    }
+fn nearest_color(tr: u8, tg: u8, tb: u8) -> u8 {
+    static DISCORD_ANSI_COLORS: &[(u8, Rgb)] = &[
+        (30, Rgb::new(0x4f, 0x54, 0x5c)),
+        (31, Rgb::new(0xdc, 0x32, 0x2f)),
+        (32, Rgb::new(0x85, 0x99, 0x00)),
+        (33, Rgb::new(0xb5, 0x89, 0x00)),
+        (34, Rgb::new(0x26, 0x8b, 0xd2)),
+        (35, Rgb::new(0xd3, 0x36, 0x82)),
+        (36, Rgb::new(0x2a, 0xa1, 0x98)),
+        (37, Rgb::new(0xff, 0xff, 0xff)),
+    ];
 
-                    if *bold {
-                        text = Style::new().bold().paint(text).to_string();
-                    }
+    let mut nearest = 0;
+    let mut smallest_distance = std::f64::MAX;
 
-                    text
-                }
-            })
-            .collect()
+    for &(code, Rgb { r, g, b }) in DISCORD_ANSI_COLORS {
+        let dr = tr as f64 - r as f64;
+        let dg = tg as f64 - g as f64;
+        let db = tb as f64 - b as f64;
+        let distance = (dr * dr + dg * dg + db * db).sqrt();
+
+        if distance < smallest_distance {
+            smallest_distance = distance;
+            nearest = code;
+        }
     }
 
-    let text = match &description.extra {
-        Some(text) => format_fancy_text(text),
-        None => description.text.to_owned(),
-    };
+    nearest
+}
 
-    format_legacy_text(text)
+/// Recursively flattens a fancy text object into a list of components, extracting
+/// text components from "extra" fields and applying inherited properties.
+fn flatten_fancy_text(parent: FancyText) -> Vec<FancyText> {
+    let mut flattened = vec![parent];
+    let extra = flattened[0].extra.take().unwrap_or_default();
+    for component in extra {
+        let mut normalized = FancyText::from(component);
+        let parent = &flattened[0];
+        normalized.bold = parent.bold.or(normalized.bold);
+        normalized.italic = parent.italic.or(normalized.italic);
+        normalized.underlined = parent.underlined.or(normalized.underlined);
+        normalized.strikethrough = parent.strikethrough.or(normalized.strikethrough);
+        normalized.obfuscated = parent.obfuscated.or(normalized.obfuscated);
+        normalized.color = parent.color.clone().or_else(|| normalized.color.clone());
+        flattened.extend(flatten_fancy_text(normalized));
+    }
+    flattened
+}
+
+fn format_ansi_code_block(source: FancyText) -> String {
+    let flattened = flatten_fancy_text(source);
+    let styled = flattened
+        .into_iter()
+        .flat_map(|component| {
+            let text = component.text?;
+            let mut style = Style::new();
+
+            if component.strikethrough.unwrap_or_default() {
+                style.is_strikethrough = true;
+            }
+
+            if component.underlined.unwrap_or_default() {
+                style.is_underline = true;
+            }
+
+            if component.italic.unwrap_or_default() {
+                style.is_italic = true;
+            }
+
+            if component.bold.unwrap_or_default() {
+                style.is_bold = true;
+            }
+
+            if let Some(color) = component.color {
+                style.foreground = parse_color_string(&color);
+            }
+
+            Some(style.paint(text).to_string())
+        })
+        .collect();
+    format_legacy_text(styled)
 }
 
 pub fn split_address(full_address: &str) -> Option<(String, u16)> {
