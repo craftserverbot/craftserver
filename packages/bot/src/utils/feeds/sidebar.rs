@@ -1,7 +1,7 @@
 use craftserver_models::feeds::sidebar::SidebarFeedComponent;
 
 use super::embed::FeedEmbed;
-use crate::utils::{feeds::embed::FeedEmbedVariant, string::Utf8Truncate};
+use crate::utils::{feeds::embed::PingResults, string::Utf8Truncate};
 
 pub trait SidebarFeedComponentExt {
     #[must_use]
@@ -10,12 +10,16 @@ pub trait SidebarFeedComponentExt {
 
 impl SidebarFeedComponentExt for SidebarFeedComponent {
     fn display(&self, embed: &FeedEmbed) -> String {
-        let (data, duration) = match embed.data() {
-            FeedEmbedVariant::Ok(data, duration) => (data, duration),
-            FeedEmbedVariant::ParseErr(_) => {
+        let (data, duration) = match &embed.data() {
+            PingResults::Ok {
+                server_info,
+                latency,
+                ..
+            } => (server_info, latency),
+            PingResults::ParseErr(_) => {
                 return "Server unavailable".to_string();
             }
-            FeedEmbedVariant::Err => {
+            PingResults::Err => {
                 return "Server offline".to_string();
             }
         };

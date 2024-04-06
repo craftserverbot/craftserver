@@ -24,11 +24,10 @@ use serenity::{
 use snafu::{Backtrace, Snafu};
 use sqlx::PgPool;
 
-use crate::commands::AutocompleteResponse;
-
 use self::{
     embed::FeedEmbed, feed_info::FeedInfoExt, hash::HashedFeed, sidebar::SidebarFeedComponentExt,
 };
+use crate::commands::AutocompleteResponse;
 
 pub mod embed;
 pub mod feed_info;

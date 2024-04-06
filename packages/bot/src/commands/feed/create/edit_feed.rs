@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use crate::utils::{feeds::embed::FeedEmbed, CommandOptions, CommandOptionsExt, Named};
 use async_trait::async_trait;
-
 use craftserver_utils::AsI64;
 use serenity::{
     builder::CreateApplicationCommandOption,
@@ -15,7 +13,11 @@ use serenity::{
 use sqlx::query;
 
 use super::CommandResponse;
-use crate::{commands::Subcommand, Bot};
+use crate::{
+    commands::Subcommand,
+    utils::{feeds::embed::FeedEmbed, CommandOptions, CommandOptionsExt, Named},
+    Bot,
+};
 
 const NAME: &str = "edit-feed";
 

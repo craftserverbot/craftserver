@@ -2,6 +2,7 @@ use std::{
     env,
     error::Error,
     fmt::Debug,
+    panic::AssertUnwindSafe,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -9,24 +10,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::utils::{
-    feeds::{embed::FeedEmbed, RunnableFeed},
-    Named,
-};
 use craftserver_models::{
     feeds::{generic::Feed, AddressPortModel},
     history::HistoricalData,
 };
-use futures::TryStreamExt;
-use serenity::{
-    http::{Http},
-    prelude::Context,
-};
+use futures::{FutureExt, TryStreamExt};
+use serenity::{http::Http, prelude::Context};
 use snafu::{Backtrace, Snafu};
-use sqlx::{PgPool};
+use sqlx::PgPool;
 use tokio::time::sleep_until;
 
 use super::Service;
+use crate::utils::{
+    feeds::{embed::FeedEmbed, RunnableFeed},
+    Named,
+};
 
 #[derive(Debug, Snafu)]
 #[snafu(display("Attempted to start a feed worker to handle guild {guild}, but there's no info about it in the database."))]
@@ -54,10 +52,18 @@ impl FeedsService {
         http: Arc<Http>,
         db_pool: &PgPool,
     ) -> sqlx::Result<()> {
-        let mut embed = FeedEmbed::new_from_address(address.clone(), bedrock, db_pool).await;
+        let Ok(mut embed) = AssertUnwindSafe(FeedEmbed::new_from_address(
+            address.clone(),
+            bedrock,
+            db_pool,
+        ))
+        .catch_unwind()
+        .await
+        else {
+            return Ok(());
+        };
         embed.add_statistics(db_pool).await?;
         let embed = Arc::new(embed);
-
         let mut feeds = Feed::all_with_address(bedrock, address, db_pool);
         while let Some(feed) = feeds.try_next().await? {
             let embed = embed.clone();
