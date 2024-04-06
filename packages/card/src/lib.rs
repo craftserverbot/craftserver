@@ -42,8 +42,8 @@ pub fn create_card(
         60.0,
     );
 
-    draw_template(surface.canvas(), &border, &bg, &text, &font, name);
-    draw_line_graph(
+    _ = draw_template(surface.canvas(), &border, &bg, &text, &font, name);
+    _ = draw_line_graph(
         surface.canvas(),
         &border,
         &baseline,
@@ -81,7 +81,7 @@ fn draw_template(
     canvas.draw_round_rect(rect, 50.0, 50.0, border);
 
     let point = Point::new(inset + 50.0, inset + 25.0);
-    canvas.draw_text_blob(TextBlob::new(name, &font).unwrap(), point, text);
+    canvas.draw_text_blob(TextBlob::new(name, font).unwrap(), point, text);
     Ok(())
 }
 

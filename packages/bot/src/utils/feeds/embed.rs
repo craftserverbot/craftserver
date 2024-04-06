@@ -333,13 +333,6 @@ impl FeedEmbed {
             PlayerCount::format_number(avg_players),
             true,
         );
-        let theme_color = pick_theme_color(history);
-        let theme_color_rgb = theme_color.to_rgb();
-        embed.color(Color::from_rgb(
-            theme_color_rgb.r,
-            theme_color_rgb.g,
-            theme_color_rgb.b,
-        ));
         let mut attachments = attachments.write().unwrap();
         if attachments
             .iter()
@@ -348,7 +341,7 @@ impl FeedEmbed {
             eprintln!("Card creation already finished");
             embed.attachment(CARD_FILENAME);
         } else {
-            match craftserver_card::create_card(server_name, history, &theme_color) {
+            match craftserver_card::create_card(server_name, history, &pick_theme_color(history)) {
                 Ok(image) => {
                     eprintln!("Card creation success");
                     let attachment = AttachmentType::Bytes {
