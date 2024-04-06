@@ -302,7 +302,7 @@ impl FeedEmbed {
 
     fn create_history_embed(history: &HistoricalData) -> CreateEmbed {
         let mut embed = CreateEmbed::default();
-        embed.title("Week in Summary");
+        embed.description("**Statistics**").color(Color::KERBAL);
         let uptime = (history.uptime_percent() * 100.0).round();
         let player_history = history.pings.iter().map(|p| p.players);
         let avg_players = player_history.clone().sum::<u32>() / history.samples() as u32;
