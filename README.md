@@ -2,8 +2,6 @@
 
 ## Environment Setup
 
-First, make sure GitHub trusts your SSH key, some dependencies are private.
-
 Install Rust, Git, and PostgreSQL. Then install `sqlx-cli` and `cross`:
 
 ```sh

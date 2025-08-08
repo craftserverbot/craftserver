@@ -883,9 +883,9 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.15.4"
+version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5971ac85611da7067dbfcabef3c70ebb5606018acd9e2a3903a0da507521e0d5"
+checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
 
 [[package]]
 name = "hashers"
@@ -1284,7 +1284,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fe4cd85333e22411419a0bcae1297d25e58c9443848b11dc6a86fefe8c78a661"
 dependencies = [
  "equivalent",
- "hashbrown 0.15.4",
+ "hashbrown 0.15.5",
 ]
 
 [[package]]
@@ -2595,7 +2595,7 @@ dependencies = [
 [[package]]
 name = "server-mappings"
 version = "2.0.0+2025-08-07"
-source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#5647a3742cb21e3d3cce9bc77a54890abafcc936"
+source = "git+https://github.com/craftserverbot/server-mappings.git?branch=main#a0830e295a3c48d29157687df3a508bc904610f8"
 dependencies = [
  "json5",
  "phf",
