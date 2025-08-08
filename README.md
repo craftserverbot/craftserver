@@ -4,10 +4,11 @@
 
 First, make sure GitHub trusts your SSH key, some dependencies are private.
 
-Install Rust, Git, and PostgreSQL. Then install `sqlx-cli`:
+Install Rust, Git, and PostgreSQL. Then install `sqlx-cli` and `cross`:
 
 ```sh
 cargo install sqlx-cli --no-default-features --features native-tls,postgres
+cargo install cross --git https://github.com/cross-rs/cross
 ```
 
 Add the database URL to `.env`:
@@ -25,6 +26,8 @@ cd packages/bot
 sqlx database setup
 # OR just run migrations
 # sqlx migrate run
+
+cargo sqlx prepare
 ```
 
 ## Compiling

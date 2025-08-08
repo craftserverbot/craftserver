@@ -84,9 +84,7 @@ fi
 
 if [[ -z $skip_build ]]; then
     print "Building for x86_64-unknown-linux-gnu"
-    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-unknown-linux-gnu-gcc
-    export TARGET_CC=$(which x86_64-unknown-linux-gnu-gcc)
-    cargo build --target=x86_64-unknown-linux-gnu --profile "${profile}" --package craftserver
+    cross build --target=x86_64-unknown-linux-gnu --profile "${profile}" --package craftserver
 fi
 
 if [[ -n $dry_run ]]; then
