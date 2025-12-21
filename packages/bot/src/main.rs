@@ -339,17 +339,21 @@ async fn main() {
     let token = env::var("DISCORD_TOKEN").expect("Expected a token in the environment");
     let db_url = env::var("DATABASE_URL").expect("Expected a database url in the environment");
 
+    println!("Connecting to DB...");
+
     let db_pool = PgPoolOptions::new()
         .max_connections(5)
         .connect(&db_url)
         .await
         .expect("failed to connect to database");
 
+    println!("Running migrations...");
     sqlx::migrate!()
         .run(&db_pool)
         .await
         .expect("failed to run migrations");
 
+    println!("Logging in...");
     let handler = Handler::new(db_pool).await;
     let bot = handler.bot.clone();
     let mut client = Client::builder(token, GatewayIntents::GUILDS)

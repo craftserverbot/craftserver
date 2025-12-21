@@ -37,7 +37,7 @@ use serenity::{
 
 pub type CommandOptions<'a> = HashMap<&'a str, &'a CommandDataOption>;
 
-pub fn create_command_options(options: &[CommandDataOption]) -> CommandOptions {
+pub fn create_command_options(options: &'_ [CommandDataOption]) -> CommandOptions<'_> {
     let mut map = HashMap::with_capacity(options.len());
     for option in options {
         map.insert(option.name.as_str(), option);

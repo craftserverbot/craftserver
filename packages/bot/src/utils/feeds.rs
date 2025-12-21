@@ -276,8 +276,8 @@ pub async fn search_feeds(
         // running a fuzzy search here would remove all the names
         feed_map
     } else {
-        let corpus = CorpusBuilder::new().fill(feed_map.keys()).finish();
-        let search_results = corpus.search(&search, 0.0);
+        let corpus = CorpusBuilder::default().fill(feed_map.keys()).finish();
+        let search_results = corpus.search(&search, 0.0, feed_map.len());
 
         search_results
             .into_iter()

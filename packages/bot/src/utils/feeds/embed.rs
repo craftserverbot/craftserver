@@ -1,8 +1,5 @@
 use std::{
-    borrow::Cow,
-    fmt::{Debug, Display, Write},
-    hash::{Hash, Hasher},
-    time::Duration,
+    borrow::Cow, fmt::{Debug, Display, Write}, hash::{Hash, Hasher}, sync::LazyLock, time::Duration
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -53,7 +50,7 @@ use crate::utils::{get_webhook_token, string::EscapeMarkdown};
 #[derive(Debug, Clone)]
 pub enum PingResults {
     Ok {
-        server_info: JavaServerInfo,
+        server_info: Box<JavaServerInfo>,
         latency: Duration,
         rendered_description: String,
     },
@@ -90,7 +87,7 @@ impl From<(JavaServerInfo, Duration)> for PingResults {
                 server_info.description.clone().into(),
             ))
             .escape_codeblock(),
-            server_info,
+            server_info: Box::new(server_info),
             latency,
         }
     }
@@ -109,6 +106,7 @@ pub struct FeedEmbed {
 
 pub const PACK_PNG_URL: &str = "https://packpng.com/static/pack.png";
 pub const THUMBNAIL_URL: &str = "attachment://favicon.png";
+static DEBUG: LazyLock<bool> = LazyLock::new(|| std::env::var("DEBUG").is_ok());
 
 impl FeedEmbed {
     pub fn new(
@@ -120,7 +118,7 @@ impl FeedEmbed {
             Err(PingError::Protocol {
                 source: ProtocolError::JsonParse { source, .. },
                 ..
-            }) => PingResults::ParseErr(std::env::var("DEBUG").is_ok().then(|| source.to_string())),
+            }) => PingResults::ParseErr(DEBUG.then(|| source.to_string())),
             Err(_) => PingResults::Err,
         };
         Self {
@@ -146,7 +144,7 @@ impl FeedEmbed {
             attachment: None,
             results: match response {
                 Ok((server_info, latency)) => {
-                    let mut server_info = JavaServerInfo::from(server_info);
+                    let server_info = JavaServerInfo::from(server_info);
                     // TODO: iterate over description elements
                     // ping.description.text = ping
                     //     .description

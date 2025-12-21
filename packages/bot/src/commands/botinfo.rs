@@ -5,7 +5,7 @@ use crate::utils::{
 };
 use async_trait::async_trait;
 use psutil::{cpu::CpuPercentCollector, memory};
-use rand::seq::SliceRandom;
+use rand::seq::IndexedRandom;
 use serenity::{
     builder::CreateApplicationCommand,
     model::prelude::{
@@ -128,7 +128,7 @@ impl CommandInfo for BotInfoCommand {
                     .footer(|footer| {
                         footer.text(format!(
                             "Fun fact: {}",
-                            SPLASHES.choose(&mut rand::thread_rng()).unwrap()
+                            SPLASHES.choose(&mut rand::rng()).unwrap()
                         ))
                     })
             });
